@@ -1,0 +1,25 @@
+# 敏感檔
+.env
+.env.*
+*.key
+*.pem
+secrets/
+
+# 版權文獻與大型檔案
+*.pdf
+*.pt
+*.pth
+*.safetensors
+*.bin
+*.ckpt
+*.onnx
+*.gguf
+datasets/
+checkpoints/
+
+# Python / Jupyter / OS
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+.DS_Store
