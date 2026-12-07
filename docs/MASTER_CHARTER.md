@@ -33,3 +33,10 @@
 - **雲端隔離資料夾**：`00_papers_inbox/`、`01_papers_markdown/`、`02_datasets/`、`03_checkpoints/` 留在 Google Drive 與本地備份，不上傳 Public GitHub。
 - **命名規範**：`[Status]_主題.md`、`[DR]_YYYYMMDD_主題簡稱.md`、`[Paper]_YYYY_論文簡稱.md`、`[Lab]_編號_實驗名稱.md`。
 - **推進波次**：第 1 波（`DL-Core T1-1` + `LLM-Engine T3-1`）→ 第 2 波（`LLM-Apps T4-1` + `DL-Frontier T2-1`）→ 第 3 波（啟用 `00_tools` Colab OCR 精讀論文與跨類橋接）→ 第 4 波（Gradio / Canvas 互動微應用）。
+
+## 5. Google Drive 自動轉原生 Google Docs 同步策略（已設定為一次到位全自動）
+- **本地與 GitHub 維持 `.md`**：所有筆記、研究報告、`STATUS.md` 與文件在本地與 Public GitHub 一律使用 `.md`，確保 Git 版本控制、Linux 終端機腳本與 Coding Agent 正常運作。
+- **Commit 自動轉檔**：本 Repo 已綁定 `post-commit` Hook（`rclone sync` 搭配 `--drive-import-formats md --drive-export-formats md --drive-allow-import-name-change`）。每次 `git commit` 會自動在背景將 `.md` 轉存／原地更新為 Google Drive 的**原生 Google Docs**。
+- **Notebooks 匯入規範**：所有 Gemini Notebooks 一律從 Google Drive 匯入這些轉換後的原生 Google Docs，往後檔案更新時無需重新上傳。
+- **交辦原則**：任何檔案修改（無論由人、Local Agent 或付費 Agent 執行）結束後，必須執行 `git commit && git push` 以確保本地、GitHub、Google Drive（Google Docs）三方同步。
+
