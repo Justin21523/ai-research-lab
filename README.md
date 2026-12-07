@@ -18,7 +18,7 @@ GitHub + Google Drive + Google Colab + Gemini Notebooks + Antigravity 的雲端�
 ## Google Drive 資料夾分流
 
 ```
-MyDrive/AI_Research_Lab/
+MyDrive/ai-research-lab/
 ├── 00_papers_inbox/       # 原始 PDF 收件匣
 ├── 01_papers_markdown/    # OCR 後的 Markdown 文獻
 ├── 02_datasets/           # 資料集

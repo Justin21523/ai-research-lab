@@ -11,7 +11,7 @@ import subprocess
 from datetime import datetime, timezone
 
 DEFAULT_REPO_URL = "https://github.com/Justin21523/ai-research-lab.git"
-DEFAULT_DRIVE_ROOT = "/content/drive/MyDrive/AI_Research_Lab"
+DEFAULT_DRIVE_ROOT = "/content/drive/MyDrive/ai-research-lab"
 STANDARD_DIRS = ("00_papers_inbox", "01_papers_markdown", "02_datasets", "03_checkpoints")
 
 

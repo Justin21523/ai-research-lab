@@ -23,3 +23,9 @@ __pycache__/
 .ipynb_checkpoints/
 .venv/
 .DS_Store
+
+# Google Drive 共用大型/版權資料夾（不同步上公開 GitHub）
+00_papers_inbox/
+01_papers_markdown/
+02_datasets/
+03_checkpoints/
