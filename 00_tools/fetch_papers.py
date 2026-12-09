@@ -1,32 +1,49 @@
 #!/usr/bin/env python3
 """
-本地論文批次下載腳本（第 1 波：DL-Core T1-1 + LLM-Engine T3-1）
-僅供本地執行，下載之 PDF 存於 00_papers_inbox/（不上 Public GitHub）。
+本地論文批次下載腳本（支援按波次下載 100% Open Access 論文）
+下載之 PDF 存於 00_papers_inbox/（不上 Public GitHub）。
+用法：
+  python3 00_tools/fetch_papers.py              # 預設下載最新波次 (t1-2)
+  python3 00_tools/fetch_papers.py --wave all   # 檢查並下載全部已登記論文
 """
 
+import argparse
 import time
 import urllib.request
 from pathlib import Path
 
 INBOX_DIR = Path(__file__).resolve().parent.parent / "00_papers_inbox"
 
-WAVE1_PAPERS = [
-    # --- DL-Core (T1-1) ---
-    ("T1-1_2010_Xavier_Init.pdf", "https://proceedings.mlr.press/v9/glorot10a/glorot10a.pdf"),
-    ("T1-1_2015_Kaiming_Init.pdf", "https://arxiv.org/pdf/1502.01852.pdf"),
-    ("T1-1_2015_BatchNorm.pdf", "https://arxiv.org/pdf/1502.03167.pdf"),
-    ("T1-1_2016_LayerNorm.pdf", "https://arxiv.org/pdf/1607.06450.pdf"),
-    ("T1-1_2019_RMSNorm.pdf", "https://arxiv.org/pdf/1910.07467.pdf"),
-    ("T1-1_2014_Adam.pdf", "https://arxiv.org/pdf/1412.6980.pdf"),
-    ("T1-1_2017_AdamW.pdf", "https://arxiv.org/pdf/1711.05101.pdf"),
-    # --- LLM-Engine (T3-1) ---
-    ("T3-1_2017_Transformer.pdf", "https://arxiv.org/pdf/1706.03762.pdf"),
-    ("T3-1_2021_RoFormer_RoPE.pdf", "https://arxiv.org/pdf/2104.09864.pdf"),
-    ("T3-1_2023_GQA.pdf", "https://arxiv.org/pdf/2305.13245.pdf"),
-    ("T3-1_2021_LoRA.pdf", "https://arxiv.org/pdf/2106.09685.pdf"),
-    ("T3-1_2023_QLoRA.pdf", "https://arxiv.org/pdf/2305.14314.pdf"),
-    ("T3-1_2023_FlashAttention2.pdf", "https://arxiv.org/pdf/2307.08691.pdf"),
-]
+PAPERS_BY_WAVE = {
+    "wave1": [
+        # --- DL-Core (T1-1) ---
+        ("T1-1_2010_Xavier_Init.pdf", "https://proceedings.mlr.press/v9/glorot10a/glorot10a.pdf"),
+        ("T1-1_2015_Kaiming_Init.pdf", "https://arxiv.org/pdf/1502.01852.pdf"),
+        ("T1-1_2015_BatchNorm.pdf", "https://arxiv.org/pdf/1502.03167.pdf"),
+        ("T1-1_2016_LayerNorm.pdf", "https://arxiv.org/pdf/1607.06450.pdf"),
+        ("T1-1_2019_RMSNorm.pdf", "https://arxiv.org/pdf/1910.07467.pdf"),
+        ("T1-1_2014_Adam.pdf", "https://arxiv.org/pdf/1412.6980.pdf"),
+        ("T1-1_2017_AdamW.pdf", "https://arxiv.org/pdf/1711.05101.pdf"),
+        # --- LLM-Engine (T3-1) ---
+        ("T3-1_2017_Transformer.pdf", "https://arxiv.org/pdf/1706.03762.pdf"),
+        ("T3-1_2021_RoFormer_RoPE.pdf", "https://arxiv.org/pdf/2104.09864.pdf"),
+        ("T3-1_2023_GQA.pdf", "https://arxiv.org/pdf/2305.13245.pdf"),
+        ("T3-1_2021_LoRA.pdf", "https://arxiv.org/pdf/2106.09685.pdf"),
+        ("T3-1_2023_QLoRA.pdf", "https://arxiv.org/pdf/2305.14314.pdf"),
+        ("T3-1_2023_FlashAttention2.pdf", "https://arxiv.org/pdf/2307.08691.pdf"),
+    ],
+    "t1-2": [
+        # --- DL-Core (T1-2: CNN, ResNet, Grad-CAM & ViT Transition) ---
+        ("T1-2_2014_VGGNet.pdf", "https://arxiv.org/pdf/1409.1556.pdf"),
+        ("T1-2_2015_ResNet.pdf", "https://arxiv.org/pdf/1512.03385.pdf"),
+        ("T1-2_2016_ResNet_v2_Identity.pdf", "https://arxiv.org/pdf/1603.05027.pdf"),
+        ("T1-2_2016_GradCAM.pdf", "https://arxiv.org/pdf/1610.02391.pdf"),
+        ("T1-2_2020_ViT.pdf", "https://arxiv.org/pdf/2010.11929.pdf"),
+        ("T1-2_2020_DeiT.pdf", "https://arxiv.org/pdf/2012.12877.pdf"),
+        ("T1-2_2021_Swin_Transformer.pdf", "https://arxiv.org/pdf/2103.14030.pdf"),
+        ("T1-2_2022_ConvNeXt.pdf", "https://arxiv.org/pdf/2201.03545.pdf"),
+    ],
+}
 
 
 def download_pdf(filename: str, url: str) -> bool:
@@ -38,7 +55,7 @@ def download_pdf(filename: str, url: str) -> bool:
     print(f"⬇️  下載中：{filename} <- {url}")
     req = urllib.request.Request(
         url,
-        headers={"User-Agent": "AI-Research-Lab-PaperFetcher/1.0 (Academic Study)"},
+        headers={"User-Agent": "AI-Research-Lab-PaperFetcher/1.1 (Academic Study)"},
     )
     try:
         with urllib.request.urlopen(req, timeout=45) as resp:
@@ -55,18 +72,26 @@ def download_pdf(filename: str, url: str) -> bool:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--wave", default="t1-2", choices=["wave1", "t1-2", "all"])
+    args = parser.parse_args()
+
+    if args.wave == "all":
+        targets = [p for w in PAPERS_BY_WAVE.values() for p in w]
+    else:
+        targets = PAPERS_BY_WAVE[args.wave]
+
     INBOX_DIR.mkdir(parents=True, exist_ok=True)
     ok, fail = 0, 0
-    for idx, (fname, url) in enumerate(WAVE1_PAPERS, start=1):
+    for idx, (fname, url) in enumerate(targets, start=1):
         if download_pdf(fname, url):
             ok += 1
         else:
             fail += 1
-        if idx < len(WAVE1_PAPERS):
+        if idx < len(targets):
             time.sleep(2.5)
 
-    print(f"\n📊 下載統計：成功 {ok} 篇 / 失敗 {fail} 篇")
-    print("💡 下一步請執行：./00_tools/sync_lab.sh push-assets")
+    print(f"\n📊 [{args.wave}] 下載統計：成功 {ok} 篇 / 失敗 {fail} 篇")
 
 
 if __name__ == "__main__":

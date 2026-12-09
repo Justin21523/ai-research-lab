@@ -36,9 +36,9 @@
 - **統一格式**：全專案以 `.md` 為單一真相來源（SSOT），本地 `git commit` 自動透過 `rclone` 1:1 同步至 `Google Drive/ai-research-lab/`，`git push` 同步至 Public GitHub。  
 - **雲端隔離資料夾**：`00_papers_inbox/`、`01_papers_markdown/`、`02_datasets/`、`03_checkpoints/` 留在 Google Drive 與本地備份，不上傳 Public GitHub。  
 - **命名規範**：`[Status]_主題.md`、`[DR]_YYYYMMDD_主題簡稱.md`、`[Paper]_YYYY_論文簡稱.md`、`[Lab]_編號_實驗名稱.md`。  
-- **推進波次**：第 1 波（`DL-Core T1-1` \+ `LLM-Engine T3-1`，並提前啟用 `00_tools` 論文下載與 Colab MinerU 4.x OCR 管線）→ 第 2 波（`LLM-Apps T4-1` \+ `DL-Frontier T2-1`）→ 第 3 波（深層文獻精讀與三大跨類橋接實證）→ 第 4 波（Gradio / Canvas 互動微應用）。  
+- **推進波次**：優先推進單卡 T4（16GB）可完整執行的實驗任務（第 1 波 `T1-1` \+ `T3-1` T4 基準 → `DL-Core T1-2` CNN/ResNet/ViT \+ Grad-CAM → `LLM-Engine T3-2` QLoRA 微調 → 第 2 波 `DL-Frontier T2-1` \+ `LLM-Apps T4-1` → 第 3 波三大跨類橋接實證 → 第 4 波 Gradio / Canvas 互動微應用）；需 L4/A100 之大顯存對照留待算力充裕時補測。  
 - **程式碼檔案職責邊界**：`.ipynb` 僅限 Google Colab 雲端 GPU 實驗與工具（模型訓練、顯存基準、MinerU 4.x OCR、Gradio Demo）；`.py` 與 `.sh` 僅限本地自動化與輕量運算（論文下載、雙向同步、前處理與 STATUS 維護）。  
-- **文獻取得雙軌制（Just-in-Time 按波次下載）**：95% Open Access 論文（arXiv / PMLR / OpenReview）由本地 `00_tools/fetch_papers.py` 批次下載至 `00_papers_inbox/`；5% 早期經典或付費期刊透過臺大圖書館訂購資料庫搭配 SSL VPN 取得；全數透過 Colab `00_tools/mineru_ocr_pipeline.ipynb` 轉為標準 Markdown 存於 `01_papers_markdown/` 後匯入對應子 Notebook。
+- **文獻取得雙軌制（Open Access 全程優先、付費牆資料庫最後壓軸）**：各波次優先透過本地 `00_tools/fetch_papers.py` 批次下載 100% Open Access 論文（arXiv / PMLR / OpenReview / ACL Anthology）並以 Colab T4 執行 MinerU 4.x OCR 轉檔；凡需透過臺大圖書館訂閱資料庫＋SSL VPN 取得之早期經典或付費牆文獻，一律列冊暫存並集中延後至全系列 Open Access 文獻與實驗完成後再一次性下載處理。
 
 ## 5\. Google Drive 自動轉原生 Google Docs 同步策略（已設定為一次到位全自動）
 
