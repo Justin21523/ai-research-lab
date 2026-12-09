@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CNN、ResNet 到 ViT 歸納偏置演進與混合架構深研工作台</title>
+  <!-- Chosen Palette: Warm Stone & Academic Indigo-Teal (Background: #FAF9F6, Surface: #FFFFFF, Border: #E7E5E4, Primary Text: #1C1917, Accents: Indigo #3730A3, Teal #0F766E, Amber #B45309, Rose #BE123C) -->
+  <!-- Application Structure Plan: Designed as a 6-module thematic interactive research workbench for deep learning engineers rather than a linear document dump: (1) Panoramic MetaFormer Unification & Architecture Matrix for quick cross-paradigm synthesis; (2) CNN Geometric Inductive Bias & Interactive ERF/DSC Calculators to test Gaussian decay and memory-bound trade-offs; (3) ResNet Gradient Highway & Unraveled Path Ensemble Simulator linking to T1-1 Pre-Norm; (4) Frequency Duality & Interactive Grad-CAM / ViT XAI Attribution Simulator bridging to DL-Frontier T2-2/T2-4; (5) ViT Scaling Threshold, MSA Complexity & ConvNeXt Modernization Ablation Explorer; and (6) Lab 02 T4/L4 Benchmark & Small-Sample Stress Test Dashboard. This structure prioritizes active parameter manipulation and comparative diagnosis. -->
+  <!-- Visualization & Content Choices: (1) ERF vs TRF Gaussian Decay -> Goal: Change/Compare -> Interactive Chart.js Line Chart with Depth L & Kernel K sliders -> Justification: Dynamically proves O(sqrt(L)) vs O(L) divergence; (2) DSC Compression -> Goal: Inform/Compare -> Interactive HTML/JS Calculator -> Justification: Shows 43.45x MAC reduction vs memory-bound warning; (3) ResNet Unraveled Paths -> Goal: Organize/Relationships -> Interactive Chart.js Combo Bar+Line Chart -> Justification: Visualizes binomial path count vs 0.4537% shallow-path gradient dominance; (4) Grad-CAM Channel Mixer -> Goal: Inform/Relationships -> Interactive Canvas/HTML Grid Heatmap Simulator -> Justification: Demonstrates alpha_k^c GAP weighting and ReLU suppression without SVG; (5) ConvNeXt Ablation & MSA vs W-MSA Scaling -> Goal: Compare/Change -> Interactive Chart.js Bar & Line Charts -> Justification: Quantifies +6.0% modernization steps and quadratic vs linear complexity; (6) Lab 02 T4/L4 & MAD Explorer -> Goal: Compare/Relationships -> Interactive Chart.js Bar & Scatter/Line Charts -> Justification: Compares 4 parameter-matched models under 100% vs 10% data regimes. NO SVG or Mermaid JS used. -->
+  <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <style>
+    body {
+      background-color: #FAF9F6;
+      color: #1C1917;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      overflow-x: hidden;
+    }
+    .chart-container {
+      position: relative;
+      width: 100%;
+      max-width: 640px;
+      margin-left: auto;
+      margin-right: auto;
+      height: 300px;
+      max-height: 380px;
+    }
+    @media (min-width: 768px) {
+      .chart-container {
+        height: 330px;
+      }
+    }
+    .nav-pill.active {
+      background-color: #3730A3;
+      color: #FFFFFF;
+      border-color: #3730A3;
+    }
+    .katex-display {
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 0.5rem 0;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <header class="sticky top-0 z-40 bg-[#FAF9F6]/95 backdrop-blur border-b border-stone-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-indigo-900 text-white font-bold text-sm tracking-wider">T1-2</span>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-stone-900 leading-tight">從 CNN、ResNet 到 ViT 的歸納偏置演進與表徵動力學</h1>
+          <p class="text-xs text-stone-500">深度學習研究工程師互動深研工作台 · 涵蓋數學推導、XAI 銜接與 Colab Lab 02 規格</p>
+        </div>
+      </div>
+      <nav id="main-nav" class="flex flex-wrap items-center gap-1.5 text-xs font-medium">
+        <button data-target="sec-overview" class="nav-pill active px-2.5 py-1.5 rounded-md border border-stone-300 bg-white text-stone-700 hover:bg-stone-100 transition">1. 演進全景</button>
+        <button data-target="sec-cnn" class="nav-pill px-2.5 py-1.5 rounded-md border border-stone-300 bg-white text-stone-700 hover:bg-stone-100 transition">2. CNN 感受野</button>
+        <button data-target="sec-resnet" class="nav-pill px-2.5 py-1.5 rounded-md border border-stone-300 bg-white text-stone-700 hover:bg-stone-100 transition">3. 殘差高速公路</button>
+        <button data-target="sec-xai" class="nav-pill px-2.5 py-1.5 rounded-md border border-stone-300 bg-white text-stone-700 hover:bg-stone-100 transition">4. 特徵圖與 XAI</button>
+        <button data-target="sec-vit" class="nav-pill px-2.5 py-1.5 rounded-md border border-stone-300 bg-white text-stone-700 hover:bg-stone-100 transition">5. ViT 與 ConvNeXt</button>
+        <button data-target="sec-lab02" class="nav-pill px-2.5 py-1.5 rounded-md border border-stone-300 bg-white text-stone-700 hover:bg-stone-100 transition">6. Lab 02 實驗</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-12">
+
+    <section id="sec-overview" class="bg-white rounded-2xl border border-stone-200 p-6 sm:p-8 shadow-sm">
+      <div class="border-b border-stone-100 pb-4 mb-6">
+        <span class="text-xs font-semibold uppercase tracking-wider text-indigo-700">Module 01 · Architectural Synthesis &amp; MetaFormer Paradigm</span>
+        <h2 class="text-2xl font-bold text-stone-900 mt-1">核心張力與統一範式：先驗歸納偏置 vs. 資料相依動態混合</h2>
+        <p class="text-sm text-stone-600 mt-2 leading-relaxed">
+          本模組彙整視覺骨幹從局部捲積演進至全域自注意力、再收斂於現代化純捲積與頻域混合架構的全局脈絡。您可以透過下方的「設計維度篩選器」檢視五大代表架構在空間拓撲、Token Mixer、頻域濾波偏置與 ImageNet-1K 基準上的系統性對照，理解為何現代視覺骨幹最終統一於 <strong>MetaFormer</strong> 宏觀設計哲學。
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+        <div class="p-4 rounded-xl bg-stone-50 border border-stone-200">
+          <div class="text-xs font-semibold text-stone-500">ERF 萎縮標度律</div>
+          <div class="text-xl font-bold text-indigo-900 mt-1">$O(1/\sqrt{L})$</div>
+          <p class="text-xs text-stone-600 mt-1">深層 3×3 捲積有效感受野僅隨深度平方根擴張，40 層二維有效面積僅佔理論感受野 6.7%。</p>
+        </div>
+        <div class="p-4 rounded-xl bg-stone-50 border border-stone-200">
+          <div class="text-xs font-semibold text-stone-500">ResNet-110 有效梯度路徑</div>
+          <div class="text-xl font-bold text-teal-800 mt-1">0.4537%</div>
+          <p class="text-xs text-stone-600 mt-1">展開 $2^{54}$ 條路徑中，僅 5–17 個殘差塊的極短路徑貢獻訓練期間絕大部分有效梯度。</p>
+        </div>
+        <div class="p-4 rounded-xl bg-stone-50 border border-stone-200">
+          <div class="text-xs font-semibold text-stone-500">7×7 DSC 計算壓縮比</div>
+          <div class="text-xl font-bold text-amber-800 mt-1">43.45×</div>
+          <p class="text-xs text-stone-600 mt-1">在 $C=384$ 下將 7×7 空間混合拆解為深度可分離捲積，理論 MACs 驟降，但受限於 HBM 頻寬。</p>
+        </div>
+        <div class="p-4 rounded-xl bg-stone-50 border border-stone-200">
+          <div class="text-xs font-semibold text-stone-500">ConvNeXt-T 現代化逆襲</div>
+          <div class="text-xl font-bold text-rose-800 mt-1">82.1% Top-1</div>
+          <p class="text-xs text-stone-600 mt-1">不引入任何自注意力，僅移植宏觀金字塔、7×7 DWConv 與現代訓練配方即超越 Swin-T (81.3%)。</p>
+        </div>
+      </div>
+
+      <div class="bg-indigo-50/60 border border-indigo-100 rounded-xl p-4 mb-6">
+        <div class="text-xs font-bold text-indigo-950 mb-1">MetaFormer 統一抽象方程式（Yu et al., CVPR 2022）</div>
+        <div class="text-sm text-stone-800">
+          $$\mathbf{Y} = \operatorname{TokenMixer}\!\left(\operatorname{Norm}(\mathbf{X})\right) + \mathbf{X}, \qquad \mathbf{Z} = \sigma\!\left(\operatorname{Norm}(\mathbf{Y})\mathbf{W}_1\right)\mathbf{W}_2 + \mathbf{Y}$$
+        </div>
+        <p class="text-xs text-stone-600 mt-1">即使將 TokenMixer 替換為零可學習參數的 3×3 平均池化（PoolFormer-M36），在 ImageNet-1K 仍可達 82.1%，證實 Pre-Norm 殘差雙子塊與四階段金字塔才是效能基石。</p>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <span class="text-xs font-semibold text-stone-700">架構演進對照矩陣（點擊篩選聚焦特定特性）：</span>
+        <div id="arch-filter-group" class="flex flex-wrap gap-1.5 text-xs">
+          <button data-filter="all" class="arch-filter-btn px-2.5 py-1 rounded bg-indigo-800 text-white font-medium">全部顯示</button>
+          <button data-filter="pyramid" class="arch-filter-btn px-2.5 py-1 rounded bg-stone-100 text-stone-700 hover:bg-stone-200">四階段金字塔</button>
+          <button data-filter="dynamic" class="arch-filter-btn px-2.5 py-1 rounded bg-stone-100 text-stone-700 hover:bg-stone-200">動態注意力混合</button>
+          <button data-filter="conv" class="arch-filter-btn px-2.5 py-1 rounded bg-stone-100 text-stone-700 hover:bg-stone-200">純捲積平移等變</button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto border border-stone-200 rounded-xl">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="bg-stone-100 text-stone-800 border-b border-stone-200">
+              <th class="py-3 px-3 font-bold">評估維度</th>
+              <th class="py-3 px-3 font-bold">經典 ResNet-50</th>
+              <th class="py-3 px-3 font-bold">純 ViT-B/16</th>
+              <th class="py-3 px-3 font-bold">DeiT-B ⚗</th>
+              <th class="py-3 px-3 font-bold">Swin-T</th>
+              <th class="py-3 px-3 font-bold">ConvNeXt-T</th>
+            </tr>
+          </thead>
+          <tbody id="arch-matrix-body" class="divide-y divide-stone-200">
+            <tr data-tags="pyramid conv">
+              <td class="py-2.5 px-3 font-semibold text-stone-700 bg-stone-50">宏觀空間結構</td>
+              <td class="py-2.5 px-3">4 階段金字塔</td>
+              <td class="py-2.5 px-3 text-stone-500">單一 16× 等向性</td>
+              <td class="py-2.5 px-3 text-stone-500">單一 16× 等向性</td>
+              <td class="py-2.5 px-3 font-medium text-indigo-900">4 階段金字塔</td>
+              <td class="py-2.5 px-3 font-medium text-teal-900">4 階段金字塔</td>
+            </tr>
+            <tr data-tags="dynamic conv">
+              <td class="py-2.5 px-3 font-semibold text-stone-700 bg-stone-50">Token Mixer</td>
+              <td class="py-2.5 px-3">3×3 稠密捲積</td>
+              <td class="py-2.5 px-3 font-medium text-indigo-900">全域 MSA</td>
+              <td class="py-2.5 px-3 font-medium text-indigo-900">全域 MSA</td>
+              <td class="py-2.5 px-3 font-medium text-indigo-900">局部 W/SW-MSA (7×7)</td>
+              <td class="py-2.5 px-3 font-medium text-teal-900">7×7 Depthwise Conv</td>
+            </tr>
+            <tr data-tags="dynamic conv">
+              <td class="py-2.5 px-3 font-semibold text-stone-700 bg-stone-50">混合權重與等變性</td>
+              <td class="py-2.5 px-3">靜態核、平移等變</td>
+              <td class="py-2.5 px-3">動態、置換等變</td>
+              <td class="py-2.5 px-3">動態、置換等變</td>
+              <td class="py-2.5 px-3">局部動態＋相對位置偏置</td>
+              <td class="py-2.5 px-3">靜態大核、平移等變</td>
+            </tr>
+            <tr data-tags="all">
+              <td class="py-2.5 px-3 font-semibold text-stone-700 bg-stone-50">頻域濾波屬性</td>
+              <td class="py-2.5 px-3 text-amber-800">高通（紋理偏置）</td>
+              <td class="py-2.5 px-3 text-indigo-800">低通（形狀偏置）</td>
+              <td class="py-2.5 px-3 text-indigo-800">低通＋蒸餾強化高頻</td>
+              <td class="py-2.5 px-3 text-indigo-800">局部低通濾波</td>
+              <td class="py-2.5 px-3 text-teal-800">寬核高通／混合</td>
+            </tr>
+            <tr data-tags="pyramid dynamic conv">
+              <td class="py-2.5 px-3 font-semibold text-stone-700 bg-stone-50">空間複雜度 (對 N)</td>
+              <td class="py-2.5 px-3">$O(N)$</td>
+              <td class="py-2.5 px-3 text-rose-700 font-semibold">$O(N^2)$</td>
+              <td class="py-2.5 px-3 text-rose-700 font-semibold">$O(N^2)$</td>
+              <td class="py-2.5 px-3 font-semibold text-teal-800">$O(M^2 N)$ 線性</td>
+              <td class="py-2.5 px-3 font-semibold text-teal-800">$O(K^2 N)$ 線性</td>
+            </tr>
+            <tr data-tags="all">
+              <td class="py-2.5 px-3 font-semibold text-stone-700 bg-stone-50">ImageNet-1K 表現</td>
+              <td class="py-2.5 px-3">76.1% (現代配方 78.8%)</td>
+              <td class="py-2.5 px-3 text-rose-700">77.9% (需大資料預訓練)</td>
+              <td class="py-2.5 px-3 font-bold text-indigo-900">83.4% (CNN 硬蒸餾)</td>
+              <td class="py-2.5 px-3 font-bold text-indigo-900">81.3% (4.5G FLOPs)</td>
+              <td class="py-2.5 px-3 font-bold text-teal-900">82.1% (4.5G FLOPs)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="sec-cnn" class="bg-white rounded-2xl border border-stone-200 p-6 sm:p-8 shadow-sm">
+      <div class="border-b border-stone-100 pb-4 mb-6">
+        <span class="text-xs font-semibold uppercase tracking-wider text-teal-700">Module 02 · CNN Geometric Inductive Bias &amp; Receptive Field</span>
+        <h2 class="text-2xl font-bold text-stone-900 mt-1">CNN 歸納偏置、有效感受野（ERF）高斯衰減與深度可分離捲積</h2>
+        <p class="text-sm text-stone-600 mt-2 leading-relaxed">
+          二維捲積本質上是對稠密全連接矩陣施加<strong>雙重區塊 Toeplitz 結構先驗</strong>，藉此編碼局部連通性、權重共享與平移等變性（同時需防範 Stride &gt; 1 次採樣引發的頻譜混疊，可用 <code>BlurPool</code> 緩解）。然而，根據中央極限定理，堆疊 $L$ 層捲積的有效感受野（ERF）呈高斯分佈且僅以 $O(\sqrt{L})$ 增長。請操作下方兩個互動模擬器，驗證大核 $K=7$ 與深度可分離捲積如何突破此瓶頸。
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div class="flex flex-col justify-between bg-stone-50 rounded-xl border border-stone-200 p-5">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-base font-bold text-stone-900">互動模擬 A：TRF 線性擴張 vs. ERF 高斯衰減</h3>
+              <span class="text-xs px-2 py-0.5 rounded bg-teal-100 text-teal-900 font-semibold">Luo et al., NeurIPS 2016</span>
+            </div>
+            <p class="text-xs text-stone-600 mb-3">
+              拖動網路堆疊深度 $L$，比較 $K=3$ 與 $K=7$ 捲積核在理論感受野 $R_L = L(K-1)+1$ 與有效感受野直徑（涵蓋 95.45% 梯度質量之 $2\sigma$ 範圍，$\sigma_{\text{ERF}} = \sqrt{L(K^2-1)/12}$）之間的劇烈落差。
+            </p>
+            <div class="bg-white p-3 rounded-lg border border-stone-200 mb-4 space-y-2">
+              <div class="flex justify-between text-xs font-semibold">
+                <span>網路堆疊深度 $L$：<strong id="erf-depth-val" class="text-indigo-700 text-sm">25</strong> 層</span>
+                <span id="erf-insight-badge" class="text-teal-800">10 層 7×7 ERF 已超越 40 層 3×3！</span>
+              </div>
+              <input id="erf-depth-slider" type="range" min="1" max="40" value="25" class="w-full accent-indigo-700 cursor-pointer" />
+              <div class="grid grid-cols-2 gap-2 pt-1 text-xs">
+                <div class="p-2 rounded bg-indigo-50 border border-indigo-100">
+                  <div class="text-indigo-900 font-bold">K=3 堆疊 (<span id="erf-l-1">25</span> 層)</div>
+                  <div>TRF: <strong id="trf-k3">51</strong> px ｜ ERF: <strong id="erf-k3">17</strong> px</div>
+                  <div class="text-[11px] text-indigo-700">2D 有效面積佔比: <strong id="area-k3">11.1%</strong></div>
+                </div>
+                <div class="p-2 rounded bg-teal-50 border border-teal-100">
+                  <div class="text-teal-900 font-bold">K=7 堆疊 (<span id="erf-l-2">25</span> 層)</div>
+                  <div>TRF: <strong id="trf-k7">151</strong> px ｜ ERF: <strong id="erf-k7">41</strong> px</div>
+                  <div class="text-[11px] text-teal-700">2D 有效面積佔比: <strong id="area-k7">7.4%</strong></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="chart-container">
+            <canvas id="chart-erf"></canvas>
+          </div>
+        </div>
+
+        <div class="flex flex-col justify-between bg-stone-50 rounded-xl border border-stone-200 p-5">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-base font-bold text-stone-900">互動模擬 B：深度可分離捲積（DSC）壓縮計算器</h3>
+              <span class="text-xs px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-semibold">$\frac{1}{C_{\text{out}}} + \frac{1}{K^2}$</span>
+            </div>
+            <p class="text-xs text-stone-600 mb-3">
+              選擇捲積核尺寸 $K$ 與通道寬度 $C$（空間解析度固定 $H'=W'=56$），即時核算標準捲積與 Depthwise Separable Conv 的參數量、MACs 與實際 GPU 記憶體頻寬瓶頸評估。
+            </p>
+            <div class="grid grid-cols-2 gap-3 bg-white p-3 rounded-lg border border-stone-200 mb-4 text-xs">
+              <div>
+                <label class="block font-semibold text-stone-700 mb-1">捲積核尺寸 $K \times K$</label>
+                <select id="dsc-k-select" class="w-full rounded border border-stone-300 px-2 py-1.5 bg-stone-50 font-medium">
+                  <option value="3">K = 3 (經典 ResNet / MobileNet)</option>
+                  <option value="5">K = 5 (中等核)</option>
+                  <option value="7" selected>K = 7 (ConvNeXt 現代大核)</option>
+                  <option value="9">K = 9 (超大核探測)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-semibold text-stone-700 mb-1">輸入/輸出通道數 $C$</label>
+                <select id="dsc-c-select" class="w-full rounded border border-stone-300 px-2 py-1.5 bg-stone-50 font-medium">
+                  <option value="96">C = 96 (Stage 1)</option>
+                  <option value="192">C = 192 (Stage 2)</option>
+                  <option value="256">C = 256 (ResNet Stage 3)</option>
+                  <option value="384" selected>C = 384 (ConvNeXt Stage 3)</option>
+                  <option value="512">C = 512 (Stage 4)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 text-center mb-4">
+              <div class="bg-white p-3 rounded-lg border border-stone-200">
+                <div class="text-[11px] text-stone-500">標準捲積參數</div>
+                <div id="dsc-std-params" class="text-sm sm:text-base font-bold text-stone-800 mt-0.5">7,225,344</div>
+              </div>
+              <div class="bg-white p-3 rounded-lg border border-stone-200">
+                <div class="text-[11px] text-stone-500">DSC 參數量</div>
+                <div id="dsc-opt-params" class="text-sm sm:text-base font-bold text-teal-700 mt-0.5">166,272</div>
+              </div>
+              <div class="bg-amber-50 p-3 rounded-lg border border-amber-200">
+                <div class="text-[11px] text-amber-900 font-semibold">理論計算縮減</div>
+                <div id="dsc-ratio" class="text-sm sm:text-base font-bold text-amber-800 mt-0.5">43.45×</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-3">
+            <div class="bg-white p-3.5 rounded-lg border border-stone-200 text-xs text-stone-700 leading-relaxed">
+              <div class="font-bold text-stone-900 mb-1">📐 空洞捲積（Dilated Conv）與網格效應對照</div>
+              <p>膨脹率 $d$ 使等效感受野達 $K_{\text{eff}}=(K-1)d+1$ 且不增參數；但連續使用具公約數膨脹率（如 <code>[2, 4, 6]</code>）會引發<strong>網格效應（Gridding Effect）</strong>，需採互質鋸齒序列（HDC, 如 <code>[1, 2, 5]</code>）消除採樣盲區。</p>
+            </div>
+            <div id="dsc-hardware-alert" class="bg-rose-50 border border-rose-200 rounded-lg p-3 text-xs text-rose-900 leading-relaxed">
+              <strong>⚠️ 系統工程警示（FLOPs ≠ 牆鐘延遲）：</strong>當 $K=7$ 時，Depthwise Conv 各通道獨立運算導致算術強度（FLOPs/Byte）極低，在 GPU 上成為 <strong>HBM 記憶體頻寬受限（Memory-Bound）</strong>算子，實測吞吐受訪存拖累（InceptionNeXt, CVPR 2024）。
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="sec-resnet" class="bg-white rounded-2xl border border-stone-200 p-6 sm:p-8 shadow-sm">
+      <div class="border-b border-stone-100 pb-4 mb-6">
+        <span class="text-xs font-semibold uppercase tracking-wider text-indigo-700">Module 03 · Residual Gradient Highway &amp; Unraveled Ensemble</span>
+        <h2 class="text-2xl font-bold text-stone-900 mt-1">ResNet 梯度高速公路、多路徑集成效應與 T1-1 Pre-Norm 橋接</h2>
+        <p class="text-sm text-stone-600 mt-2 leading-relaxed">
+          深層普通網路（Plain Net）因非線性堆疊極難逼近恆等映射而遭遇<strong>深層退化問題</strong>（Plain-34 訓練與測試誤差皆劣於 Plain-18）。ResNet-v2（Pre-activation）將主幹激活改為嚴格恆等映射，打通跨百層加性梯度高速公路 $\mathbf{I}$，並與 <code>T1-1</code> 中的 <strong>Pre-LN vs. Post-LN</strong> 穩定性機理高度同構。下方互動圖表重現 Veit 等人（NeurIPS 2016）的展開路徑集成動力學。
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
+        <div class="lg:col-span-6 bg-stone-50 p-4 rounded-xl border border-stone-200">
+          <div class="text-xs font-bold text-rose-800 mb-1">原版 Post-activation ResNet (v1)：受 ReLU 遮罩 $\mathbf{D}_k$ 截斷</div>
+          <div class="text-xs sm:text-sm">
+            $$\frac{\partial \mathcal{E}}{\partial \mathbf{x}_l} = \frac{\partial \mathcal{E}}{\partial \mathbf{x}_L} \prod_{k=l}^{L-1} \left[\mathbf{D}_k \left(\mathbf{I} + \frac{\partial \mathcal{F}(\mathbf{x}_k, \mathcal{W}_k)}{\partial \mathbf{x}_k}\right)\right]$$
+          </div>
+          <p class="text-xs text-stone-600 mt-1">每次加法匯合後乘上 $\mathbf{D}_k = \operatorname{diag}(\mathbb{I}[\mathbf{y}_k &gt; 0])$，負區訊號被截斷；若捷徑改為 1×1 捲積縮放 $\lambda_i$，CIFAR-10 110 層誤差由 6.37% 惡化至 12.22%。</p>
+        </div>
+        <div class="lg:col-span-6 bg-indigo-50/70 p-4 rounded-xl border border-indigo-200">
+          <div class="text-xs font-bold text-indigo-900 mb-1">ResNet-v2 (Pre-activation Identity Mapping)：純淨加性梯度高速公路</div>
+          <div class="text-xs sm:text-sm">
+            $$\frac{\partial \mathcal{E}}{\partial \mathbf{x}_l} = \frac{\partial \mathcal{E}}{\partial \mathbf{x}_L} \left(\mathbf{I} + \frac{\partial}{\partial \mathbf{x}_l} \sum_{i=l}^{L-1} \mathcal{F}(\mathbf{x}_i, \mathcal{W}_i)\right)$$
+          </div>
+          <p class="text-xs text-stone-600 mt-1">加性恆等項 $\mathbf{I}$ 使頂層梯度無損直達任意淺層，使 1001 層 Pre-activation ResNet 在 CIFAR-10 成功收斂並取得 4.62% 測試誤差。</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <div class="lg:col-span-7 bg-stone-50 rounded-xl border border-stone-200 p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 class="text-base font-bold text-stone-900">多路徑集成效應（Veit et al., NeurIPS 2016）</h3>
+              <p class="text-xs text-stone-600">展開 $n$ 個殘差塊形成 $2^n$ 條路徑：多數路徑集中於中段 $n/2$，但有效梯度集中在極短路徑。</p>
+            </div>
+            <div class="flex items-center gap-1.5 text-xs">
+              <span class="font-semibold text-stone-700">殘差塊數 $n$:</span>
+              <button data-blocks="18" class="res-block-btn px-2 py-1 rounded bg-white border border-stone-300 text-stone-700">n=18</button>
+              <button data-blocks="34" class="res-block-btn px-2 py-1 rounded bg-white border border-stone-300 text-stone-700">n=34</button>
+              <button data-blocks="54" class="res-block-btn px-2 py-1 rounded bg-indigo-800 text-white font-semibold">n=54 (ResNet-110)</button>
+            </div>
+          </div>
+          <div class="chart-container">
+            <canvas id="chart-resnet-paths"></canvas>
+          </div>
+          <div id="resnet-path-summary" class="mt-3 text-xs text-stone-700 bg-white p-2.5 rounded border border-stone-200">
+            ResNet-110 ($n=54$) 共有 $2^{54} \approx 1.801 \times 10^{16}$ 條展開路徑，均值位於 $k=27$ 塊；但僅 <strong>5 至 17 個殘差塊（佔總路徑 0.4537%）</strong>貢獻了絕大部分有效梯度更新。
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 space-y-4">
+          <div class="bg-white rounded-xl border border-stone-200 p-5">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-base font-bold text-stone-900">跨任務橋接：T1-1 Pre-LN vs. Post-LN 實證</h3>
+              <span class="text-xs px-2 py-0.5 rounded bg-indigo-100 text-indigo-900 font-semibold">Xiong et al., ICML 2020</span>
+            </div>
+            <p class="text-xs text-stone-600 leading-relaxed mb-3">
+              ResNet-v2 的「捷徑無阻礙、正規化前置於分支」拓撲直接演化為現代 Transformer 的 Pre-LN。在無 Warmup 與高學習率（<code>lr=5e-3</code>）的 16 層深層網路實驗（T1-1 Lab 01）中：
+            </p>
+            <div class="space-y-2.5 text-xs">
+              <div>
+                <div class="flex justify-between font-semibold mb-1">
+                  <span class="text-teal-800">Pre-LN 殘差（梯度均勻化 $O(1/\sqrt{L})$）</span>
+                  <span class="text-teal-800">85.84% Acc (死神經元 0.2%)</span>
+                </div>
+                <div class="w-full bg-stone-200 rounded-full h-2.5">
+                  <div class="bg-teal-600 h-2.5 rounded-full" style="width: 85.84%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between font-semibold mb-1">
+                  <span class="text-rose-800">Post-LN 殘差（頂層梯度偏大 $O(1)$）</span>
+                  <span class="text-rose-800">65.32% Acc (死神經元 55.7%)</span>
+                </div>
+                <div class="w-full bg-stone-200 rounded-full h-2.5">
+                  <div class="bg-rose-600 h-2.5 rounded-full" style="width: 65.32%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-amber-50/70 rounded-xl border border-amber-200 p-4 text-xs text-stone-700 leading-relaxed">
+            <div class="font-bold text-amber-950 mb-1">⚖️ Pre-Norm 與 Post-Norm 的「蹺蹺板權衡（Seesaw Problem）」</div>
+            <p>
+              Pre-LN 雖免 Warmup 且極度穩定，但因殘差主流範數隨深度線性膨脹，深層殘差分支相對主流被稀釋，誘發<strong>「深度詛咒（Curse of Depth）」</strong>。現代前沿架構透過 <strong>DeepNorm</strong>、<strong>LayerNorm Scaling ($1/\sqrt{\ell}$)</strong>、<strong>Double Norm</strong> 或 ConvNeXt 的可學習逐通道 <strong>LayerScale</strong> 打破此權衡。
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="sec-xai" class="bg-white rounded-2xl border border-stone-200 p-6 sm:p-8 shadow-sm">
+      <div class="border-b border-stone-100 pb-4 mb-6">
+        <span class="text-xs font-semibold uppercase tracking-wider text-amber-700">Module 04 · Feature Representation Dynamics &amp; XAI Bridge (DL-Frontier)</span>
+        <h2 class="text-2xl font-bold text-stone-900 mt-1">特徵圖演化、Grad-CAM 數學推導與 DL-Frontier（T2-2 / T2-4）銜接</h2>
+        <p class="text-sm text-stone-600 mt-2 leading-relaxed">
+          CNN 呈現從淺層 Gabor 高頻邊緣到深層語意部件的階層抽象，而 ViT 則展現跨層均勻表徵與低通形狀偏置。透過<strong>Grad-CAM</strong>（Selvaraju et al., ICCV 2017），我們無需修改網路即可計算任意特徵圖通道對目標類別 $c$ 的梯度平均權重 $\alpha_k^c$。請在下方互動模擬器中觀察單實例與多實例場景下，Grad-CAM 與 Grad-CAM++ 的熱力圖生成差異。
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <div class="lg:col-span-6 space-y-4">
+          <div class="bg-stone-50 p-4 rounded-xl border border-stone-200">
+            <div class="text-xs font-bold text-stone-900 mb-1">Grad-CAM 通道權重與 ReLU 空間疊加公式</div>
+            <div class="text-xs sm:text-sm">
+              $$\alpha_k^c = \frac{1}{Z} \sum_{i=1}^{u} \sum_{j=1}^{v} \frac{\partial y^c}{\partial A_{ij}^k}, \qquad \mathbf{L}_{\text{Grad-CAM}}^c = \operatorname{ReLU}\!\left(\sum_{k=1}^{K} \alpha_k^c \mathbf{A}^k\right)$$
+            </div>
+            <p class="text-xs text-stone-600 mt-2 leading-relaxed">
+              <strong>廣義化定理：</strong>當架構為 GAP＋單層線性頭 $y^c = \sum_k w_k^c F^k$ 時，$\frac{\partial y^c}{\partial A_{ij}^k} = \frac{w_k^c}{Z}$，故 $\alpha_k^c = \frac{1}{Z} w_k^c \propto w_k^c$，嚴格還原原始 CAM。施加 $\operatorname{ReLU}$ 可濾除支持競爭類別的負激活雜訊。
+            </p>
+          </div>
+
+          <div class="bg-stone-50 p-4 rounded-xl border border-stone-200">
+            <div class="text-xs font-bold text-stone-900 mb-1">頻域對偶性（Park &amp; Kim, ICLR 2022）</div>
+            <div class="grid grid-cols-2 gap-3 mt-2 text-xs">
+              <div class="p-3 rounded-lg bg-white border border-amber-200">
+                <div class="font-bold text-amber-900">捲積層 ＝ 高通濾波器</div>
+                <p class="text-stone-600 mt-1">放大高頻振幅，對局部邊緣紋理極敏感（Texture Bias），亦解釋其對高頻對抗擾動之脆弱性。</p>
+              </div>
+              <div class="p-3 rounded-lg bg-white border border-indigo-200">
+                <div class="font-bold text-indigo-900">自注意力 MSA ＝ 低通濾波器</div>
+                <p class="text-stone-600 mt-1">Softmax 加權平均壓抑高頻雜訊並降低特徵空間變異數，偏向形狀偏置（Shape Bias）。</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="border border-stone-200 rounded-xl overflow-hidden text-xs">
+            <div class="bg-stone-100 px-3 py-2 font-bold text-stone-800">銜接 02_dl_frontier 任務介面</div>
+            <div class="divide-y divide-stone-200">
+              <div class="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                <span class="font-bold text-indigo-900">→ T2-2 視覺 XAI 與對抗攻擊</span>
+                <span class="text-stone-600">由局部一階 Grad-CAM 延伸至路徑積分（Integrated Gradients）與 FGSM/PGD 頻域穩健性測試。</span>
+              </div>
+              <div class="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                <span class="font-bold text-teal-900">→ T2-4 跨類機制可解釋性橋接</span>
+                <span class="text-stone-600">特徵空間類別靈敏度向量 $\boldsymbol{\alpha}^c$ 與 LLM 殘差流 Activation Steering 方向干預具直接對偶性。</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-6 bg-stone-50 rounded-xl border border-stone-200 p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h3 class="text-base font-bold text-stone-900">互動熱力圖模擬：Grad-CAM vs. Grad-CAM++</h3>
+              <div class="flex gap-1.5 text-xs">
+                <button id="xai-scene-single" class="px-2.5 py-1 rounded bg-indigo-800 text-white font-medium">單一目標場景</button>
+                <button id="xai-scene-multi" class="px-2.5 py-1 rounded bg-white border border-stone-300 text-stone-700">雙實例目標（一大一小）</button>
+              </div>
+            </div>
+            <p class="text-xs text-stone-600 mb-4">
+              觀察當影像中出現「一大一小兩個同類目標」時，標準 Grad-CAM 因全域平均梯度權重被大目標與背景稀釋而漏檢次要實例；<strong>Grad-CAM++</strong> 引入二階／三階導數像素級加權 $\alpha_{ij}^{kc}$，成功精準定位雙實例！
+            </p>
+
+            <div class="grid grid-cols-2 gap-4 mb-4">
+              <div class="bg-white p-3 rounded-xl border border-stone-200">
+                <div class="text-xs font-bold text-stone-800 text-center mb-2">標準 Grad-CAM ($\alpha_k^c$ 均等平均)</div>
+                <div id="grid-gradcam" class="grid grid-cols-7 gap-1 aspect-square max-w-[210px] mx-auto p-1.5 bg-stone-900 rounded-lg"></div>
+                <div id="caption-gradcam" class="text-[11px] text-center text-stone-600 mt-2">單目標下精準聚焦中心主體區域</div>
+              </div>
+              <div class="bg-white p-3 rounded-xl border border-stone-200">
+                <div class="text-xs font-bold text-teal-900 text-center mb-2">Grad-CAM++ ($\alpha_{ij}^{kc}$ 逐像素加權)</div>
+                <div id="grid-gradcampp" class="grid grid-cols-7 gap-1 aspect-square max-w-[210px] mx-auto p-1.5 bg-stone-900 rounded-lg"></div>
+                <div id="caption-gradcampp" class="text-[11px] text-center text-teal-800 mt-2">高階導數補償使空間邊界更銳利</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white p-3 rounded-lg border border-stone-200 text-xs text-stone-600">
+            <strong>ViT 歸因補充：</strong>對序列 Token 執行 <strong>Attention Rollout</strong>（$\tilde{\mathbf{A}}_l = 0.5\bar{\mathbf{A}}_l + 0.5\mathbf{I}$ 連乘）屬「類別無關」；結合 LRP 守恆律與類別梯度的 <strong>Chefer et al. (CVPR 2021)</strong> 方法方能恢復精確類別判別力。
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="sec-vit" class="bg-white rounded-2xl border border-stone-200 p-6 sm:p-8 shadow-sm">
+      <div class="border-b border-stone-100 pb-4 mb-6">
+        <span class="text-xs font-semibold uppercase tracking-wider text-indigo-700">Module 05 · ViT Scaling Threshold &amp; ConvNeXt Modernization</span>
+        <h2 class="text-2xl font-bold text-stone-900 mt-1">ViT 數據門檻、MSA 複雜度與 ConvNeXt 現代化路線圖</h2>
+        <p class="text-sm text-stone-600 mt-2 leading-relaxed">
+          純 ViT 將影像切分為 $N = HW/P^2$ 個圖塊並移除空間歸納偏置，在中等資料（ImageNet-1K）下因損失地形高度非凸而落後於 ResNet，直至 JFT-300M 規模方展現算力與精度反超。隨後 <strong>DeiT</strong>（硬蒸餾 Token）、<strong>Swin Transformer</strong>（移位視窗 W/SW-MSA）與 <strong>ConvNeXt</strong>（純捲積系統化現代化）分別破局。點擊下方圖表中的現代化步驟，檢視 ConvNeXt 如何逐步超越 Swin-T。
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div class="bg-stone-50 rounded-xl border border-stone-200 p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-base font-bold text-stone-900">ConvNeXt 現代化消融路線圖（ImageNet-1K Top-1）</h3>
+              <span class="text-xs px-2 py-0.5 rounded bg-rose-100 text-rose-900 font-semibold">Liu et al., CVPR 2022</span>
+            </div>
+            <p class="text-xs text-stone-600 mb-3">
+              點擊長條圖任一階段，檢視該步結構修改對準確率的邊際貢獻（對比基準線 Swin-T 81.3%）：
+            </p>
+            <div class="chart-container">
+              <canvas id="chart-convnext-roadmap"></canvas>
+            </div>
+          </div>
+          <div id="convnext-step-detail" class="mt-3 bg-white p-3.5 rounded-lg border border-indigo-200 text-xs text-stone-700 leading-relaxed">
+            <strong class="text-indigo-950">點擊上方長條查看各步細節：</strong>目前顯示完整路線——僅將 90ep SGD 升級為 300ep AdamW＋強增強即貢獻 +2.7%（近半總增益），最終結合 7×7 深度捲積、單一 LN 與單一 GELU 達 <strong>82.1%</strong>。
+          </div>
+        </div>
+
+        <div class="bg-stone-50 rounded-xl border border-stone-200 p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-base font-bold text-stone-900">全域 MSA $O(N^2 C)$ vs. 視窗 W-MSA $O(M^2 N C)$ 計算量</h3>
+              <span class="text-xs px-2 py-0.5 rounded bg-teal-100 text-teal-900 font-semibold">固定 C=96, M=7</span>
+            </div>
+            <p class="text-xs text-stone-600 mb-3">
+              在特徵圖解析度 $h \times w$ 放大時（如目標偵測與語意分割），全域 MSA 的注意力矩陣呈四次方邊長增長 $2(hw)^2 C$，而 Swin 的局部視窗 W-MSA 維持線性擴張 $2M^2 hwC$。
+            </p>
+            <div class="chart-container">
+              <canvas id="chart-msa-complexity"></canvas>
+            </div>
+          </div>
+          <div class="mt-3 bg-white p-3.5 rounded-lg border border-stone-200 text-xs text-stone-700 leading-relaxed">
+            $$\Omega(\text{MSA}) = 4hwC^2 + 2(hw)^2 C \quad \text{vs.} \quad \Omega(\text{W-MSA}) = 4hwC^2 + 2M^2 hwC$$
+            <p class="mt-1">在 $56\times 56$ 高解析度淺層特徵圖（$N=3136$）下，全域 MSA 計算量高達 1.93 GFLOPs，而 W-MSA（$M=7$）僅需 0.145 GFLOPs（節省超過 <strong>13×</strong>）。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="sec-lab02" class="bg-white rounded-2xl border border-stone-200 p-6 sm:p-8 shadow-sm">
+      <div class="border-b border-stone-100 pb-4 mb-6">
+        <span class="text-xs font-semibold uppercase tracking-wider text-teal-700">Module 06 · Colab Single-GPU T4 / L4 Experimental Benchmark (Lab 02)</span>
+        <h2 class="text-2xl font-bold text-stone-900 mt-1">Lab 02 輕量對照實驗規格與歸納偏置壓力測試儀表板</h2>
+        <p class="text-sm text-stone-600 mt-2 leading-relaxed">
+          為在單張免費 Colab Tesla T4（14.56 GiB VRAM）上於 <strong>10–15 分鐘</strong>內完成實證，Lab 02 設計了嚴格等參數量（約 2.69M–2.80M）的四模型對照組：<code>Plain-CNN-18</code>、<code>ResNet-18</code>、<code>Tiny-ViT</code> 與 <code>Tiny-ConvNeXt</code>。請切換下方的「硬體檔位」與「資料規模壓力模式」，檢視預估牆鐘耗時、歸納偏置衰退幅度與 ViT 注意力距離（MAD）分佈預期。
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-4 bg-stone-100 p-4 rounded-xl border border-stone-200 mb-6">
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="font-bold text-stone-800">硬體配置檔位：</span>
+          <button id="lab-hw-t4" class="px-3 py-1.5 rounded-lg bg-indigo-800 text-white font-semibold">T4_LITE (2.7M 等參數 · 預估 12.9 分)</button>
+          <button id="lab-hw-l4" class="px-3 py-1.5 rounded-lg bg-white border border-stone-300 text-stone-700 font-medium">L4_FULL (11M 標準寬度 · 預估 14.1 分)</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="font-bold text-stone-800">診斷視角切換：</span>
+          <button id="lab-view-compute" class="px-3 py-1.5 rounded-lg bg-teal-800 text-white font-semibold">算力與牆鐘耗時對照</button>
+          <button id="lab-view-mad" class="px-3 py-1.5 rounded-lg bg-white border border-stone-300 text-stone-700 font-medium">ViT 注意力距離 (MAD) 分佈</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <div class="lg:col-span-7 bg-stone-50 rounded-xl border border-stone-200 p-5">
+          <h3 id="lab-chart-title" class="text-base font-bold text-stone-900 mb-1">T4_LITE 模式：四模型前向 MACs 與預估全實驗牆鐘耗時</h3>
+          <p id="lab-chart-subtitle" class="text-xs text-stone-600 mb-3">
+            包含 22 Epochs 全量（50k）＋ 40 Epochs 10% 小樣本（5k）＋ XAI 視覺化；注意 <code>Tiny-ConvNeXt</code> 雖 MACs 最低（136.9M），但受限於 7×7 DWConv 訪存頻寬，牆鐘耗時略高於 ResNet-18。
+          </p>
+          <div class="chart-container">
+            <canvas id="chart-lab02"></canvas>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 space-y-4">
+          <div class="bg-stone-50 rounded-xl border border-stone-200 p-4">
+            <h4 class="text-sm font-bold text-stone-900 mb-2">四大核心驗證軌道（Tracks A–D）</h4>
+            <ul class="space-y-2.5 text-xs text-stone-700">
+              <li class="p-2.5 bg-white rounded-lg border border-stone-200">
+                <strong class="text-indigo-900">軌道 A（全量收斂 22ep）：</strong>監測 <code>Plain-CNN-18</code> vs. <code>ResNet-18</code> 的首末層梯度範數比 $\rho$ 與收斂速率差，驗證恆等捷徑加速優化。
+              </li>
+              <li class="p-2.5 bg-white rounded-lg border border-stone-200">
+                <strong class="text-teal-900">軌道 B（XAI 視覺化）：</strong>對比 <code>Plain-CNN</code>、<code>ResNet</code>、<code>ConvNeXt</code> 的 Grad-CAM 熱力圖，以及 <code>Tiny-ViT</code> 的 Attention Rollout 與梯度加權注意力。
+              </li>
+              <li class="p-2.5 bg-white rounded-lg border border-stone-200">
+                <strong class="text-amber-900">軌道 C（MAD 注意力距離）：</strong>量測 100% vs. 10% 資料訓練下，<code>Tiny-ViT</code> 淺層是否能分化出短距離局部注意力頭（驗證 Raghu et al.）。
+              </li>
+              <li class="p-2.5 bg-white rounded-lg border border-stone-200">
+                <strong class="text-rose-900">軌道 D（10% 小樣本 40ep）：</strong>量化 $\Delta_{\text{data}} = \text{Acc}_{100\%} - \text{Acc}_{10\%}$，並增設 <code>Tiny-ViT + Strong Aug</code> 驗證強增強補償與非凸訓練損失行為。
+              </li>
+            </ul>
+          </div>
+
+          <div class="bg-indigo-50/70 rounded-xl border border-indigo-200 p-4 text-xs text-stone-700">
+            <div class="font-bold text-indigo-950 mb-1">📦 標準化稽核產物四件套</div>
+            <p class="leading-relaxed">
+              腳本自動輸出至 <code>01_dl_core/lab02_outputs/</code>：<code>run_metadata.json</code>、<code>metrics_summary.csv/json</code>、五張高解析度診斷圖（<code>fig1</code>–<code>fig5</code>）與實證結案報告 <code>[Lab]_02_CNN_ResNet_ViT_Transition.md</code>。
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-stone-200 bg-white py-6 mt-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-stone-500 gap-2">
+      <div>核心深度學習研究線（01_dl_core / T1-2）· 技術深研報告互動化呈現</div>
+      <div>架構涵蓋：CNN (ERF/DSC) · ResNet-v2 (Pre-Norm) · Grad-CAM · ViT / DeiT / Swin / ConvNeXt · Lab 02</div>
+    </div>
+  </footer>
+
+  <script>
+    function wrapLabel(str, maxLen = 16) {
+      if (str.length <= maxLen) return str;
+      const words = str.split(' ');
+      if (words.length > 1) {
+        const lines = [];
+        let current = '';
+        words.forEach(w => {
+          if ((current + ' ' + w).trim().length <= maxLen) {
+            current = (current + ' ' + w).trim();
+          } else {
+            if (current) lines.push(current);
+            current = w;
+          }
+        });
+        if (current) lines.push(current);
+        return lines;
+      }
+      const chunks = [];
+      for (let i = 0; i < str.length; i += maxLen) {
+        chunks.push(str.slice(i, i + maxLen));
+      }
+      return chunks;
+    }
+
+    const commonTooltip = {
+      backgroundColor: 'rgba(28, 25, 23, 0.94)',
+      titleFont: { size: 12, weight: 'bold' },
+      bodyFont: { size: 12 },
+      padding: 10,
+      cornerRadius: 8
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.renderMathInElement) {
+        renderMathInElement(document.body, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$', right: '$', display: false }
+          ],
+          throwOnError: false
+        });
+      }
+
+      const navBtns = document.querySelectorAll('#main-nav .nav-pill');
+      navBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          navBtns.forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          const target = document.getElementById(btn.dataset.target);
+          if (target) {
+            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        });
+      });
+
+      const archBtns = document.querySelectorAll('.arch-filter-btn');
+      const archRows = document.querySelectorAll('#arch-matrix-body tr');
+      archBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          archBtns.forEach(b => {
+            b.classList.remove('bg-indigo-800', 'text-white');
+            b.classList.add('bg-stone-100', 'text-stone-700');
+          });
+          btn.classList.remove('bg-stone-100', 'text-stone-700');
+          btn.classList.add('bg-indigo-800', 'text-white');
+          const filter = btn.dataset.filter;
+          archRows.forEach(row => {
+            const tags = row.dataset.tags || '';
+            if (filter === 'all' || tags.includes(filter) || tags === 'all') {
+              row.style.opacity = '1';
+              row.style.backgroundColor = '';
+            } else {
+              row.style.opacity = '0.32';
+            }
+          });
+        });
+      });
+
+      const depths = Array.from({ length: 40 }, (_, i) => i + 1);
+      const trfK3Data = depths.map(L => L * 2 + 1);
+      const erfK3Data = depths.map(L => Math.round(4 * Math.sqrt(L * (9 - 1) / 12) + 1));
+      const erfK7Data = depths.map(L => Math.round(4 * Math.sqrt(L * (49 - 1) / 12) + 1));
+
+      const erfCtx = document.getElementById('chart-erf').getContext('2d');
+      const erfChart = new Chart(erfCtx, {
+        type: 'line',
+        data: {
+          labels: depths.map(d => 'L=' + d),
+          datasets: [
+            {
+              label: 'TRF (K=3 線性增長)',
+              data: trfK3Data,
+              borderColor: '#A8A29E',
+              borderDash: [5, 4],
+              borderWidth: 2,
+              pointRadius: 0,
+              tension: 0.1
+            },
+            {
+              label: 'ERF 95.4% 直徑 (K=7 大核)',
+              data: erfK7Data,
+              borderColor: '#0F766E',
+              backgroundColor: 'rgba(15, 118, 110, 0.1)',
+              borderWidth: 2.5,
+              pointRadius: 0,
+              tension: 0.25
+            },
+            {
+              label: 'ERF 95.4% 直徑 (K=3 標準)',
+              data: erfK3Data,
+              borderColor: '#3730A3',
+              backgroundColor: 'rgba(55, 48, 163, 0.1)',
+              borderWidth: 2.5,
+              pointRadius: 0,
+              tension: 0.25
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+            tooltip: commonTooltip
+          },
+          scales: {
+            x: { ticks: { maxTicksLimit: 8, font: { size: 10 } }, grid: { display: false } },
+            y: { title: { display: true, text: '感受野直徑 (Pixels)', font: { size: 11 } }, ticks: { font: { size: 10 } } }
+          }
+        }
+      });
+
+      const erfSlider = document.getElementById('erf-depth-slider');
+      function updateErfReadout(L) {
+        document.getElementById('erf-depth-val').textContent = L;
+        document.getElementById('erf-l-1').textContent = L;
+        document.getElementById('erf-l-2').textContent = L;
+        const trf3 = L * 2 + 1;
+        const erf3 = Math.round(4 * Math.sqrt(L * 8 / 12) + 1);
+        const trf7 = L * 6 + 1;
+        const erf7 = Math.round(4 * Math.sqrt(L * 48 / 12) + 1);
+        document.getElementById('trf-k3').textContent = trf3;
+        document.getElementById('erf-k3').textContent = erf3;
+        document.getElementById('area-k3').textContent = ((erf3 / trf3) ** 2 * 100).toFixed(1) + '%';
+        document.getElementById('trf-k7').textContent = trf7;
+        document.getElementById('erf-k7').textContent = erf7;
+        document.getElementById('area-k7').textContent = ((erf7 / trf7) ** 2 * 100).toFixed(1) + '%';
+      }
+      erfSlider.addEventListener('input', e => updateErfReadout(parseInt(e.target.value, 10)));
+      updateErfReadout(25);
+
+      const dscKSelect = document.getElementById('dsc-k-select');
+      const dscCSelect = document.getElementById('dsc-c-select');
+      function updateDscCalc() {
+        const K = parseInt(dscKSelect.value, 10);
+        const C = parseInt(dscCSelect.value, 10);
+        const stdParams = C * C * K * K;
+        const dscParams = C * K * K + C * C;
+        const speedup = stdParams / dscParams;
+        document.getElementById('dsc-std-params').textContent = stdParams.toLocaleString();
+        document.getElementById('dsc-opt-params').textContent = dscParams.toLocaleString();
+        document.getElementById('dsc-ratio').textContent = speedup.toFixed(2) + '×';
+        const alertBox = document.getElementById('dsc-hardware-alert');
+        if (K >= 7) {
+          alertBox.className = 'bg-rose-50 border border-rose-200 rounded-lg p-3 text-xs text-rose-900 leading-relaxed';
+          alertBox.innerHTML = '<strong>⚠️ 系統工程警示（FLOPs ≠ 牆鐘延遲）：</strong>當 K=' + K + ' 時，Depthwise Conv 算術強度極低，在 GPU 上成為 <strong>HBM 記憶體頻寬受限（Memory-Bound）</strong>算子，實測吞吐受訪存拖累。';
+        } else {
+          alertBox.className = 'bg-teal-50 border border-teal-200 rounded-lg p-3 text-xs text-teal-900 leading-relaxed';
+          alertBox.innerHTML = '<strong>✓ 訪存平衡良好（K=' + K + '）：</strong>小核 Depthwise Conv 的快取局部性佳，理論計算量壓縮與實測推論加速更為接近。';
+        }
+      }
+      dscKSelect.addEventListener('change', updateDscCalc);
+      dscCSelect.addEventListener('change', updateDscCalc);
+      updateDscCalc();
+
+      function logComb(n, k) {
+        let res = 0;
+        for (let i = 1; i <= k; i++) {
+          res += Math.log(n - i + 1) - Math.log(i);
+        }
+        return res;
+      }
+
+      const pathsCtx = document.getElementById('chart-resnet-paths').getContext('2d');
+      let resnetPathsChart = null;
+      function renderResnetPaths(n) {
+        const ks = Array.from({ length: n + 1 }, (_, i) => i);
+        const maxLog = logComb(n, Math.floor(n / 2));
+        const pathNorm = ks.map(k => Math.exp(logComb(n, k) - maxLog));
+        const gradPerPath = ks.map(k => Math.exp(-0.34 * k));
+        const totalGradRaw = ks.map((k, idx) => pathNorm[idx] * gradPerPath[idx]);
+        const maxTotalGrad = Math.max(...totalGradRaw);
+        const effectiveGradNorm = totalGradRaw.map(v => v / maxTotalGrad);
+
+        if (resnetPathsChart) resnetPathsChart.destroy();
+        resnetPathsChart = new Chart(pathsCtx, {
+          type: 'bar',
+          data: {
+            labels: ks.map(k => 'k=' + k),
+            datasets: [
+              {
+                type: 'line',
+                label: '有效梯度總貢獻 (路徑數 × 單路徑梯度)',
+                data: effectiveGradNorm,
+                borderColor: '#BE123C',
+                backgroundColor: 'rgba(190, 18, 60, 0.15)',
+                borderWidth: 2.5,
+                pointRadius: 0,
+                fill: true,
+                tension: 0.3,
+                yAxisID: 'y'
+              },
+              {
+                type: 'bar',
+                label: '展開路徑相對數量分佈 C(n, k)',
+                data: pathNorm,
+                backgroundColor: 'rgba(55, 48, 163, 0.45)',
+                borderRadius: 2,
+                yAxisID: 'y'
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+              tooltip: commonTooltip
+            },
+            scales: {
+              x: { title: { display: true, text: '經過殘差塊數量 k', font: { size: 11 } }, ticks: { maxTicksLimit: 10, font: { size: 10 } }, grid: { display: false } },
+              y: { title: { display: true, text: '歸一化相對強度', font: { size: 11 } }, ticks: { font: { size: 10 } } }
+            }
+          }
+        });
+
+        const summary = document.getElementById('resnet-path-summary');
+        if (n === 54) {
+          summary.innerHTML = 'ResNet-110 ($n=54$) 共有 $2^{54} \\approx 1.801 \\times 10^{16}$ 條展開路徑，均值位於 $k=27$ 塊；但僅 <strong>5 至 17 個殘差塊（佔總路徑 0.4537%）</strong>貢獻了絕大部分有效梯度更新。';
+        } else if (n === 34) {
+          summary.innerHTML = '34 塊殘差網路 ($n=34$) 共有 $2^{34} \\approx 1.718 \\times 10^{10}$ 條路徑，均值位於 $k=17$ 塊；有效梯度高度集中於 $k=4\\dots 13$ 的淺層集成子集。';
+        } else {
+          summary.innerHTML = '18 塊殘差網路 ($n=18$) 共有 $2^{18} = 262,144$ 條路徑，均值位於 $k=9$ 塊；淺層路徑佔比相對較高，因而收斂極為迅速。';
+        }
+        if (window.renderMathInElement) {
+          renderMathInElement(summary, { delimiters: [{ left: '$', right: '$', display: false }], throwOnError: false });
+        }
+      }
+
+      document.querySelectorAll('.res-block-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.res-block-btn').forEach(b => {
+            b.classList.remove('bg-indigo-800', 'text-white', 'font-semibold');
+            b.classList.add('bg-white', 'border', 'border-stone-300', 'text-stone-700');
+          });
+          btn.classList.remove('bg-white', 'border', 'border-stone-300', 'text-stone-700');
+          btn.classList.add('bg-indigo-800', 'text-white', 'font-semibold');
+          renderResnetPaths(parseInt(btn.dataset.blocks, 10));
+        });
+      });
+      renderResnetPaths(54);
+
+      const singleGradCam = [
+        0.05, 0.08, 0.10, 0.12, 0.08, 0.04, 0.02,
+        0.08, 0.22, 0.45, 0.50, 0.38, 0.15, 0.05,
+        0.12, 0.55, 0.88, 0.95, 0.82, 0.35, 0.08,
+        0.15, 0.62, 0.96, 1.00, 0.90, 0.40, 0.10,
+        0.10, 0.45, 0.78, 0.85, 0.72, 0.28, 0.06,
+        0.05, 0.18, 0.35, 0.40, 0.30, 0.12, 0.04,
+        0.02, 0.05, 0.10, 0.12, 0.08, 0.03, 0.01
+      ];
+      const singleGradCamPP = [
+        0.01, 0.02, 0.04, 0.05, 0.03, 0.01, 0.01,
+        0.03, 0.15, 0.48, 0.55, 0.40, 0.10, 0.02,
+        0.06, 0.60, 0.94, 0.98, 0.88, 0.30, 0.04,
+        0.08, 0.68, 0.98, 1.00, 0.94, 0.35, 0.05,
+        0.05, 0.48, 0.84, 0.90, 0.78, 0.22, 0.03,
+        0.02, 0.12, 0.30, 0.35, 0.24, 0.08, 0.01,
+        0.01, 0.02, 0.05, 0.06, 0.04, 0.01, 0.00
+      ];
+      const multiGradCam = [
+        0.04, 0.06, 0.08, 0.05, 0.04, 0.08, 0.06,
+        0.12, 0.48, 0.55, 0.20, 0.08, 0.18, 0.14,
+        0.22, 0.85, 0.96, 0.42, 0.10, 0.12, 0.09,
+        0.25, 0.90, 1.00, 0.48, 0.12, 0.08, 0.05,
+        0.15, 0.58, 0.68, 0.30, 0.08, 0.05, 0.03,
+        0.05, 0.18, 0.22, 0.10, 0.04, 0.02, 0.02,
+        0.02, 0.05, 0.06, 0.03, 0.02, 0.01, 0.01
+      ];
+      const multiGradCamPP = [
+        0.02, 0.04, 0.05, 0.03, 0.05, 0.28, 0.22,
+        0.10, 0.52, 0.60, 0.18, 0.15, 0.88, 0.76,
+        0.20, 0.88, 0.98, 0.40, 0.12, 0.78, 0.65,
+        0.24, 0.92, 1.00, 0.45, 0.08, 0.20, 0.15,
+        0.14, 0.60, 0.70, 0.28, 0.04, 0.05, 0.03,
+        0.04, 0.16, 0.20, 0.08, 0.02, 0.02, 0.01,
+        0.01, 0.04, 0.05, 0.02, 0.01, 0.01, 0.00
+      ];
+
+      function heatColor(val) {
+        if (val > 0.82) return '#EF4444';
+        if (val > 0.60) return '#F97316';
+        if (val > 0.38) return '#EAB308';
+        if (val > 0.18) return '#14B8A6';
+        return '#1E3A8A';
+      }
+
+      function renderHeatmapGrid(elId, data) {
+        const container = document.getElementById(elId);
+        container.innerHTML = '';
+        data.forEach(v => {
+          const cell = document.createElement('div');
+          cell.className = 'rounded-sm transition-colors duration-300';
+          cell.style.backgroundColor = heatColor(v);
+          cell.title = '激活強度: ' + v.toFixed(2);
+          container.appendChild(cell);
+        });
+      }
+
+      const btnSingle = document.getElementById('xai-scene-single');
+      const btnMulti = document.getElementById('xai-scene-multi');
+      btnSingle.addEventListener('click', () => {
+        btnSingle.className = 'px-2.5 py-1 rounded bg-indigo-800 text-white font-medium';
+        btnMulti.className = 'px-2.5 py-1 rounded bg-white border border-stone-300 text-stone-700';
+        renderHeatmapGrid('grid-gradcam', singleGradCam);
+        renderHeatmapGrid('grid-gradcampp', singleGradCamPP);
+        document.getElementById('caption-gradcam').textContent = '單目標下精準聚焦中心主體區域';
+        document.getElementById('caption-gradcampp').textContent = '高階導數補償使空間邊界更銳利';
+      });
+      btnMulti.addEventListener('click', () => {
+        btnMulti.className = 'px-2.5 py-1 rounded bg-indigo-800 text-white font-medium';
+        btnSingle.className = 'px-2.5 py-1 rounded bg-white border border-stone-300 text-stone-700';
+        renderHeatmapGrid('grid-gradcam', multiGradCam);
+        renderHeatmapGrid('grid-gradcampp', multiGradCamPP);
+        document.getElementById('caption-gradcam').textContent = '⚠️ 右上角小實例梯度遭均等平均稀釋，出現漏檢！';
+        document.getElementById('caption-gradcampp').textContent = '✓ 成功同時捕捉左下大目標與右上小目標！';
+      });
+      renderHeatmapGrid('grid-gradcam', singleGradCam);
+      renderHeatmapGrid('grid-gradcampp', singleGradCamPP);
+
+      const roadmapSteps = [
+        { label: 'ResNet-50 原版', acc: 76.1, desc: '傳統 90 Epochs SGD＋基礎增強基準線（76.1% Top-1）。' },
+        { label: '+ 現代訓練配方', acc: 78.8, desc: '改用 300 Epochs AdamW＋Mixup/CutMix/RandAugment/Stochastic Depth，無改動任何網路結構即暴漲 +2.7%！' },
+        { label: '+ 階段比例調整', acc: 79.4, desc: '將計算比例由 (3,4,6,3) 調整為對齊 Swin-T 的 (3,3,9,3) 並採用 4×4 stride-4 Patchify Stem（+0.6%）。' },
+        { label: '+ 7×7 深度捲積', acc: 80.6, desc: '導入 ResNeXt 深度可分離概念並將空間混合核擴大至 7×7，在維持 4.5G FLOPs 下大幅拉升 ERF（+1.2%）。' },
+        { label: '+ 單一 GELU/LN', acc: 81.5, desc: '減少激活與正規化層數、以 LayerNorm 取代 BatchNorm，簡化微觀架構（+0.9%，已超越 Swin-T 81.3%）。' },
+        { label: 'ConvNeXt-T 最終', acc: 82.1, desc: '加入獨立 2×2 stride-2 下採樣層與穩定化 LN，在同等 4.5G FLOPs 下達 82.1% 且 V100 推論吞吐高於 Swin-T。' }
+      ];
+
+      const roadmapCtx = document.getElementById('chart-convnext-roadmap').getContext('2d');
+      const roadmapChart = new Chart(roadmapCtx, {
+        type: 'bar',
+        data: {
+          labels: roadmapSteps.map(s => wrapLabel(s.label, 12)),
+          datasets: [{
+            label: 'ImageNet-1K Top-1 準確率 (%)',
+            data: roadmapSteps.map(s => s.acc),
+            backgroundColor: roadmapSteps.map((_, idx) => idx === 5 ? '#0F766E' : (idx >= 4 ? '#3730A3' : '#94A3B8')),
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          onClick: (_, elements) => {
+            if (elements.length > 0) {
+              const idx = elements[0].index;
+              const step = roadmapSteps[idx];
+              document.getElementById('convnext-step-detail').innerHTML =
+                '<strong class="text-indigo-950">【步驟 ' + (idx + 1) + '】' + step.label + '（' + step.acc.toFixed(1) + '%）：</strong>' + step.desc;
+            }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              ...commonTooltip,
+              callbacks: {
+                afterLabel: ctx => roadmapSteps[ctx.dataIndex].desc
+              }
+            }
+          },
+          scales: {
+            x: { ticks: { font: { size: 10 } }, grid: { display: false } },
+            y: { min: 74, max: 83.5, title: { display: true, text: 'Top-1 Accuracy (%)', font: { size: 11 } }, ticks: { font: { size: 10 } } }
+          }
+        }
+      });
+
+      const resGrid = [14, 28, 56, 84, 112];
+      const C_base = 96;
+      const M_win = 7;
+      const msaGflops = resGrid.map(hw => {
+        const N = hw * hw;
+        const macs = 4 * N * C_base * C_base + 2 * N * N * C_base;
+        return +(macs * 2 / 1e9).toFixed(3);
+      });
+      const wmsaGflops = resGrid.map(hw => {
+        const N = hw * hw;
+        const macs = 4 * N * C_base * C_base + 2 * M_win * M_win * N * C_base;
+        return +(macs * 2 / 1e9).toFixed(3);
+      });
+
+      const msaCtx = document.getElementById('chart-msa-complexity').getContext('2d');
+      new Chart(msaCtx, {
+        type: 'line',
+        data: {
+          labels: resGrid.map(r => r + '×' + r),
+          datasets: [
+            {
+              label: '全域 MSA (ViT) GFLOPs [O(N²)]',
+              data: msaGflops,
+              borderColor: '#BE123C',
+              backgroundColor: 'rgba(190, 18, 60, 0.12)',
+              borderWidth: 2.5,
+              tension: 0.25,
+              fill: true
+            },
+            {
+              label: '局部視窗 W-MSA (Swin M=7) GFLOPs [O(N)]',
+              data: wmsaGflops,
+              borderColor: '#0F766E',
+              backgroundColor: 'rgba(15, 118, 110, 0.12)',
+              borderWidth: 2.5,
+              tension: 0.25,
+              fill: true
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+            tooltip: commonTooltip
+          },
+          scales: {
+            x: { title: { display: true, text: '特徵圖空間解析度 (h × w)', font: { size: 11 } }, grid: { display: false } },
+            y: { title: { display: true, text: '單層前向 GFLOPs (C=96)', font: { size: 11 } } }
+          }
+        }
+      });
+
+      const labCtx = document.getElementById('chart-lab02').getContext('2d');
+      let labChart = null;
+      let currentHw = 'T4';
+      let currentView = 'compute';
+
+      function renderLabChart() {
+        if (labChart) labChart.destroy();
+        const titleEl = document.getElementById('lab-chart-title');
+        const subEl = document.getElementById('lab-chart-subtitle');
+
+        if (currentView === 'compute') {
+          const models = ['Plain-CNN-18', 'ResNet-18', 'Tiny-ViT', 'Tiny-ConvNeXt'];
+          const macs = currentHw === 'T4' ? [137.73, 139.30, 182.85, 136.93] : [549.50, 555.78, 722.10, 544.20];
+          const minutes = currentHw === 'T4' ? [2.67, 2.70, 3.08, 3.85] : [3.10, 3.15, 3.55, 4.30];
+
+          titleEl.textContent = currentHw === 'T4'
+            ? 'T4_LITE (2.7M 等參數)：前向 MACs vs. 預估全實驗耗時（總計 ~12.9 分）'
+            : 'L4_FULL (11M 標準寬度)：前向 MACs vs. 預估全實驗耗時（總計 ~14.1 分）';
+          subEl.textContent = '涵蓋 22 Epochs 全量（50k）＋ 40 Epochs 10% 小樣本（5k）＋ XAI 視覺化；可見 Tiny-ConvNeXt 因 7×7 DWConv 訪存瓶頸耗時最高。';
+
+          labChart = new Chart(labCtx, {
+            type: 'bar',
+            data: {
+              labels: models,
+              datasets: [
+                {
+                  label: '前向 MACs (M)',
+                  data: macs,
+                  backgroundColor: 'rgba(55, 48, 163, 0.75)',
+                  borderRadius: 5,
+                  yAxisID: 'y'
+                },
+                {
+                  label: '預估全實驗牆鐘耗時 (分鐘)',
+                  data: minutes,
+                  backgroundColor: 'rgba(180, 83, 9, 0.85)',
+                  borderRadius: 5,
+                  yAxisID: 'y1'
+                }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+                tooltip: commonTooltip
+              },
+              scales: {
+                x: { grid: { display: false } },
+                y: { type: 'linear', position: 'left', title: { display: true, text: 'MACs (Millions)', font: { size: 11 } } },
+                y1: { type: 'linear', position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: '預估耗時 (分鐘)', font: { size: 11 } } }
+              }
+            }
+          });
+        } else {
+          titleEl.textContent = 'Track C 預期診斷：Tiny-ViT 跨層平均注意力距離（MAD）分佈';
+          subEl.textContent = '100% 資料訓練下，淺層（Layer 1–2）同時分化出「短距離局部頭（~4–7 px）」與「長距離全域頭（~18–22 px）」；10% 小樣本下淺層難以穩定收斂出局部聚焦頭。';
+
+          const layers = ['Layer 1', 'Layer 2', 'Layer 3', 'Layer 4', 'Layer 5', 'Layer 6'];
+          labChart = new Chart(labCtx, {
+            type: 'line',
+            data: {
+              labels: layers,
+              datasets: [
+                {
+                  label: '100% 資料：局部注意力頭（Min Head MAD）',
+                  data: [4.2, 5.1, 8.4, 13.5, 17.8, 19.6],
+                  borderColor: '#0F766E',
+                  borderWidth: 2.5,
+                  tension: 0.25
+                },
+                {
+                  label: '100% 資料：全域注意力頭（Max Head MAD）',
+                  data: [18.5, 19.2, 20.1, 20.8, 21.2, 21.5],
+                  borderColor: '#3730A3',
+                  borderWidth: 2.5,
+                  tension: 0.25
+                },
+                {
+                  label: '10% 小樣本：淺層缺乏局部聚焦（Min Head MAD）',
+                  data: [14.8, 15.6, 16.5, 17.9, 19.1, 20.2],
+                  borderColor: '#BE123C',
+                  borderDash: [5, 4],
+                  borderWidth: 2.5,
+                  tension: 0.25
+                }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+                tooltip: commonTooltip
+              },
+              scales: {
+                x: { grid: { display: false } },
+                y: { min: 0, max: 25, title: { display: true, text: '平均注意力距離 MAD (Pixels)', font: { size: 11 } } }
+              }
+            }
+          });
+        }
+      }
+
+      const btnT4 = document.getElementById('lab-hw-t4');
+      const btnL4 = document.getElementById('lab-hw-l4');
+      const btnComp = document.getElementById('lab-view-compute');
+      const btnMad = document.getElementById('lab-view-mad');
+
+      btnT4.addEventListener('click', () => {
+        currentHw = 'T4';
+        btnT4.className = 'px-3 py-1.5 rounded-lg bg-indigo-800 text-white font-semibold';
+        btnL4.className = 'px-3 py-1.5 rounded-lg bg-white border border-stone-300 text-stone-700 font-medium';
+        renderLabChart();
+      });
+      btnL4.addEventListener('click', () => {
+        currentHw = 'L4';
+        btnL4.className = 'px-3 py-1.5 rounded-lg bg-indigo-800 text-white font-semibold';
+        btnT4.className = 'px-3 py-1.5 rounded-lg bg-white border border-stone-300 text-stone-700 font-medium';
+        renderLabChart();
+      });
+      btnComp.addEventListener('click', () => {
+        currentView = 'compute';
+        btnComp.className = 'px-3 py-1.5 rounded-lg bg-teal-800 text-white font-semibold';
+        btnMad.className = 'px-3 py-1.5 rounded-lg bg-white border border-stone-300 text-stone-700 font-medium';
+        renderLabChart();
+      });
+      btnMad.addEventListener('click', () => {
+        currentView = 'mad';
+        btnMad.className = 'px-3 py-1.5 rounded-lg bg-teal-800 text-white font-semibold';
+        btnComp.className = 'px-3 py-1.5 rounded-lg bg-white border border-stone-300 text-stone-700 font-medium';
+        renderLabChart();
+      });
+
+      renderLabChart();
+    });
+  </script>
+</body>
+</html>
