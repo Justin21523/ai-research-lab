@@ -29,3 +29,6 @@ __pycache__/
 01_papers_markdown/
 02_datasets/
 03_checkpoints/
+
+# 排除各分線 research/ 內的完整 OCR 論文
+**/research/T*.md
