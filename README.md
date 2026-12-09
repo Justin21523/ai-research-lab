@@ -1,12 +1,11 @@
 # AI Research Lab｜雲端混合 AI 研究實驗室
 
-GitHub + Google Drive + Google Colab + Gemini Notebooks + Antigravity 的雲端混合 AI 研究實驗室。
-最後更新：2026-12-07
+GitHub \+ Google Drive \+ Google Colab \+ Gemini Notebooks \+ Antigravity 的雲端混合 AI 研究實驗室。 最後更新：2026-12-07
 
 ## Gemini Notebooks 與研究目錄對照
 
 | Gemini Notebook | 對應目錄 | 範圍 |
-|---|---|---|
+| :---- | :---- | :---- |
 | `AI-Lab Hub` | `docs/` | 總綱與研究索引（匯入 `MASTER_STATUS.md`、`PLAYBOOK.md`） |
 | `DL-Core` | `01_dl_core/` | 神經網路、視覺、序列與生成 |
 | `DL-Frontier` | `02_dl_frontier/` | 強化學習與可解釋 AI |
@@ -27,7 +26,7 @@ MyDrive/ai-research-lab/
 
 ## Colab 一鍵掛載與拉取
 
-```python
+```py
 from google.colab import drive
 drive.mount("/content/drive")
 
@@ -47,5 +46,4 @@ print(paths)
 
 ## 規範
 
-詳見 [docs/CONVENTIONS.md](docs/CONVENTIONS.md)、[docs/PLAYBOOK.md](docs/PLAYBOOK.md)、[docs/MASTER_STATUS.md](docs/MASTER_STATUS.md)。
-本 Repo 為 Public：嚴禁提交 API Key、Token、PDF、資料集與模型權重。
+詳見 [docs/CONVENTIONS.md](http://docs/CONVENTIONS.md)、[docs/PLAYBOOK.md](http://docs/PLAYBOOK.md)、[docs/MASTER\_STATUS.md](http://docs/MASTER_STATUS.md)。 本 Repo 為 Public：嚴禁提交 API Key、Token、PDF、資料集與模型權重。

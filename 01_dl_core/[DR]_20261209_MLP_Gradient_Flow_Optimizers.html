@@ -1,0 +1,1363 @@
+<!-- Chosen Palette: Warm Stone & Academic Slate (Background: #faf9f6, Surface: #ffffff, Border: #e7e5e4, Text Primary: #1c1917, Text Secondary: #57534e, Accent Primary: #0f766e, Accent Secondary: #b45309, Accent Alert: #be123c) -->
+<!-- Application Structure Plan: Designed as a non-linear, interactive research & systems engineering workbench organized into 6 thematic modules with sticky top navigation: (1) Executive Dual-Lens Synthesis (Researcher vs. Systems Engineer KPIs), (2) Signal Propagation & 24-Layer Initialization Lab (interactive depth decay simulator + 24-layer benchmark chart + LaTeX derivations), (3) Activation Curvature & Normalization Geometry (interactive activation derivative/curvature plotter + BN/LN/RMSNorm & Pre/Post/DeepNorm/LNS topology switcher), (4) Modern Optimizers & Memory Wall (optimizer comparative cards, interactive Newton-Schulz singular value compression visualizer, and interactive 7B-405B VRAM calculator), (5) LLM Training Stability Mapping Matrix, and (6) Reproducible Colab T4/L4 16-Experiment Benchmark Explorer & Diagnostic Chart Simulator. This structure prioritizes active exploration of mathematical equations alongside empirical numerical results and hardware trade-offs rather than passive linear reading. -->
+<!-- Visualization & Content Choices: 1. 24-Layer Init Benchmark -> Compare -> Interactive Grouped/Bar Chart (Chart.js Canvas) with metric selector (Variance, Effective Rank, Dead Neurons, Cosine Sim, Singular Value Ratio) -> Justification: Allows instant cross-examination of the 6 architectures' pathologies. 2. Depth Variance Decay Simulator -> Change -> Interactive Line Chart (Chart.js Canvas) driven by Depth L and Gain sliders -> Justification: Builds intuition for exponential explosion/vanishing when alpha*n*sigma^2 != 1. 3. Activation & Curvature Curves -> Inform/Compare -> Interactive Multi-line Chart (Chart.js Canvas) toggling Value, 1st Derivative, and 2nd Derivative (Curvature) -> Justification: Visually proves why GELU/SiLU avoid Dying ReLU via negative lobes and non-zero origin curvature. 4. Newton-Schulz Spectral Compression -> Change -> Interactive Bar/Line Chart (Chart.js Canvas) stepping k=0..5 iterations -> Justification: Demonstrates Muon's spectral-norm steepest descent mechanics. 5. Mixed-Precision VRAM Wall -> Compare -> Stacked Bar Chart (Chart.js Canvas) with model size selector (7B/13B/70B/405B) -> Justification: Quantifies the 16 vs 12 vs 10 Bytes/param systems impact against an 8x80GB node limit. 6. Colab 16-Group Matrix & Diagnostic Preview -> Organize/Explore -> Filterable HTML table + interactive diagnostic chart switcher (Chart.js Canvas). CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+<!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+<!DOCTYPE html>
+<html lang="zh-Hant" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>深層 MLP 梯度流動力學、初始化／正規化機制與現代最佳化器深度技術報告</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+  <style>
+    body {
+      background-color: #faf9f6;
+      color: #1c1917;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    }
+    .chart-container {
+      position: relative;
+      width: 100%;
+      max-width: 680px;
+      margin-left: auto;
+      margin-right: auto;
+      height: 300px;
+      max-height: 380px;
+    }
+    @media (min-width: 768px) {
+      .chart-container {
+        height: 340px;
+      }
+    }
+    .katex-display {
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 0.4rem 0;
+    }
+    .tab-active {
+      background-color: #0f766e;
+      color: #ffffff;
+      border-color: #0f766e;
+    }
+    .tab-inactive {
+      background-color: #ffffff;
+      color: #44403c;
+      border-color: #d6d3d1;
+    }
+    .tab-inactive:hover {
+      background-color: #f5f5f4;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-teal-100 selection:text-teal-900">
+
+  <header class="sticky top-0 z-40 bg-[#faf9f6]/95 backdrop-blur border-b border-stone-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between py-3 gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-teal-700 text-white font-bold text-sm">∇L</span>
+          <div>
+            <h1 class="text-sm sm:text-base font-bold text-stone-900 leading-tight">深層 MLP 梯度流動力學與現代最佳化器調研</h1>
+            <p class="text-xs text-stone-500">深度學習研究員 × 系統工程師雙重視角技術報告</p>
+          </div>
+        </div>
+        <nav class="flex flex-wrap gap-1.5 text-xs font-medium">
+          <a href="#overview" class="px-2.5 py-1.5 rounded-md bg-white border border-stone-200 text-stone-700 hover:border-teal-600 hover:text-teal-700 transition">雙重視角總覽</a>
+          <a href="#sec-init" class="px-2.5 py-1.5 rounded-md bg-white border border-stone-200 text-stone-700 hover:border-teal-600 hover:text-teal-700 transition">1. 初始化與秩崩塌</a>
+          <a href="#sec-act-norm" class="px-2.5 py-1.5 rounded-md bg-white border border-stone-200 text-stone-700 hover:border-teal-600 hover:text-teal-700 transition">2. 激活與正規化</a>
+          <a href="#sec-opt" class="px-2.5 py-1.5 rounded-md bg-white border border-stone-200 text-stone-700 hover:border-teal-600 hover:text-teal-700 transition">3. 現代最佳化器</a>
+          <a href="#sec-llm" class="px-2.5 py-1.5 rounded-md bg-white border border-stone-200 text-stone-700 hover:border-teal-600 hover:text-teal-700 transition">4. LLM 穩定性映射</a>
+          <a href="#sec-colab" class="px-2.5 py-1.5 rounded-md bg-white border border-stone-200 text-stone-700 hover:border-teal-600 hover:text-teal-700 transition">5. Colab 15分鐘基準</a>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-14">
+
+    <section id="overview" class="space-y-6">
+      <div class="bg-white rounded-2xl border border-stone-200 p-6 sm:p-8 shadow-sm">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-xs font-semibold mb-4">
+          <span>📐 理論物理平均場 × GPU HBM 系統會計</span>
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-bold text-stone-900 tracking-tight mb-4">
+          深層 MLP 的梯度流動力學、初始化／正規化機制與現代最佳化器深度技術報告
+        </h2>
+        <p class="text-stone-600 text-sm sm:text-base leading-relaxed mb-6">
+          本互動式技術報告整合深度學習理論與分散式系統工程雙重視角，系統解析深層前饋網路（MLP）在 $L \ge 20$ 時面臨的變異數衰減、Jacobian 奇異值分離與表徵秩崩塌（Rank Collapse）病理，對照 ReLU、GELU、SiLU 與 BatchNorm、LayerNorm、RMSNorm 的幾何投影與系統算子開銷，並深入剖析 AdamW、Lion、Sophia 與 Muon 在曲率適應、泛化落差與顯存牆上的工程邊界，最終對應至現代 LLM 穩定性架構與單卡 Colab T4／L4 可複現基準套件。
+        </p>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div class="rounded-xl bg-[#faf9f6] border border-stone-200 p-5">
+            <div class="flex items-center gap-2 text-teal-800 font-bold text-sm mb-2">
+              <span>🔬 深度學習研究員視角（理論動力學）</span>
+            </div>
+            <p class="text-xs sm:text-sm text-stone-600 leading-relaxed">
+              深層 MLP 的可訓練性是一場針對<strong>「訊號二階動差」</strong>、<strong>「Jacobian 奇異值光譜」</strong>與<strong>「損失地形局部曲率」</strong>的三重動態平衡。單純滿足變異數保持僅能控制奇異值均方值，無法阻止 $L \ge 20$ 時的奇異值指數分離與正向錐體表徵崩塌；唯有平滑非線性激活、尺度不變正規化與殘差高速公路，才能重塑前向流形維度。最佳化器則從逐座標變異數縮放，演進至以 Newton-Schulz 迭代近似矩陣譜範數最速下降（Muon）。
+            </p>
+          </div>
+          <div class="rounded-xl bg-[#faf9f6] border border-stone-200 p-5">
+            <div class="flex items-center gap-2 text-amber-800 font-bold text-sm mb-2">
+              <span>⚙️ 系統工程師視角（硬體與顯存牆）</span>
+            </div>
+            <p class="text-xs sm:text-sm text-stone-600 leading-relaxed">
+              每個數學設計皆直接映射至 GPU 高頻寬記憶體（HBM）流量與算子融合成本。RMSNorm 捨棄均值中心化在記憶體頻寬受限算子中帶來 <strong>7%–64%</strong> 加速並簡化單遍 Triton 核心融合；混合精度 AdamW 靜態狀態高達 <strong>16 Bytes/param</strong>（70B 模型即佔 <strong>1,043.1 GiB</strong>），迫使叢集導入 ZeRO 分片、8-bit 量化或轉向僅需單緩衝區（<strong>12 Bytes/param</strong>，淨省 50% 優化器狀態顯存）的 Lion 與 Muon。
+            </p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
+          <div class="p-4 rounded-xl border border-stone-200 bg-white">
+            <div class="text-xs text-stone-500">Xavier + ReLU 24層衰減</div>
+            <div class="text-lg sm:text-xl font-bold text-rose-700 mt-1">5.85 × 10⁻⁸</div>
+            <div class="text-[11px] text-stone-500 mt-1">理論 $2^{-24} \approx 5.96\times 10^{-8}$</div>
+          </div>
+          <div class="p-4 rounded-xl border border-stone-200 bg-white">
+            <div class="text-xs text-stone-500">RMSNorm 算子運行加速</div>
+            <div class="text-lg sm:text-xl font-bold text-teal-700 mt-1">7% – 64%</div>
+            <div class="text-[11px] text-stone-500 mt-1">省去均值歸約與偏置 HBM 讀寫</div>
+          </div>
+          <div class="p-4 rounded-xl border border-stone-200 bg-white">
+            <div class="text-xs text-stone-500">Muon / Lion 優化器狀態顯存</div>
+            <div class="text-lg sm:text-xl font-bold text-amber-700 mt-1">-50% (12 B/p)</div>
+            <div class="text-[11px] text-stone-500 mt-1">70B 模型淨省 260.8 GiB 靜態顯存</div>
+          </div>
+          <div class="p-4 rounded-xl border border-stone-200 bg-white">
+            <div class="text-xs text-stone-500">Colab 16組對照實驗總耗時</div>
+            <div class="text-lg sm:text-xl font-bold text-stone-800 mt-1">~9.4 分 / 4.5 分</div>
+            <div class="text-[11px] text-stone-500 mt-1">單張 T4 (9.4m) / L4 (4.5m) 完跑</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="sec-init" class="space-y-6">
+      <div class="border-l-4 border-teal-700 pl-4">
+        <span class="text-xs font-bold uppercase tracking-wider text-teal-700">SECTION 01</span>
+        <h2 class="text-xl sm:text-2xl font-bold text-stone-900 mt-0.5">訊號傳播與初始化的數學基礎</h2>
+        <p class="text-sm text-stone-600 mt-1.5 leading-relaxed">
+          本節從前向與反向二階動差（Second Moment）推導變異數保持條件，揭示平均場理論中的「混沌邊緣（Edge of Chaos, $\chi_1=1$）」相變邊界，並透過互動式<strong>深度衰減模擬器</strong>與<strong>24 層數值模擬基準圖表</strong>，展示為何當深度 $L \ge 20$ 時僅調權重尺度仍無法避免 Jacobian 奇異值分離與表徵秩崩塌。
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm space-y-4">
+          <h3 class="text-base font-bold text-stone-900">1.1 前向與反向變異數保持條件推導</h3>
+          <p class="text-xs sm:text-sm text-stone-600 leading-relaxed">
+            對無殘差與無正規化的 $L$ 層 MLP（$z^{(l)} = W^{(l)} h^{(l-1)}$，$h^{(l)} = \phi(z^{(l)})$），假設 $W_{ij}^{(l)} \stackrel{\text{i.i.d.}}{\sim} (0, \sigma_{W,l}^2)$ 且與輸入獨立。決定前向尺度傳遞的是激活輸出的<strong>二階動差</strong> $\mathbb{E}[\phi(z)^2]$ 而非變異數：
+          </p>
+          <div class="bg-[#faf9f6] rounded-xl p-3.5 border border-stone-200 text-xs sm:text-sm">
+            $$\text{Var}\!\left(z_i^{(l)}\right) = n_{l-1} \sigma_{W,l}^2 \, \mathbb{E}\!\left[\phi\!\left(z_j^{(l-1)}\right)^2\right] = \left(n_{l-1}\sigma_{W,l}^2\alpha_{\text{fwd}}\right)\text{Var}\!\left(z^{(l-1)}\right)$$
+            $$\text{Var}\!\left(\delta_j^{(l)}\right) = n_{l+1} \sigma_{W,l+1}^2 \, \mathbb{E}\!\left[\left(\phi'\!\left(z_j^{(l)}\right)\right)^2\right] \text{Var}\!\left(\delta^{(l+1)}\right)$$
+          </div>
+          <p class="text-xs sm:text-sm text-stone-600 leading-relaxed">
+            定義前向增益因子 $\alpha_{\text{fwd}} := \mathbb{E}[\phi(z)^2]/\text{Var}(z)$ 與局部敏感度 $\chi_1 := n \sigma_W^2 \mathbb{E}[(\phi'(z))^2]$。當 $\chi_1 &lt; 1$ 時網路進入<strong>有序相（Ordered Phase）</strong>，訊號與梯度隨深度指數衰減；當 $\chi_1 &gt; 1$ 時進入<strong>混沌相（Chaotic Phase）</strong>，擾動隨深度指數爆炸；唯有在相變臨界線 $\chi_1 = 1$（<strong>Edge of Chaos</strong>）上，資訊傳播相關長度發散至無窮大。
+          </p>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-stone-200 bg-stone-50 text-stone-700">
+                  <th class="py-2 px-2.5 font-semibold">初始化方法</th>
+                  <th class="py-2 px-2.5 font-semibold">變異數 $\sigma_W^2$</th>
+                  <th class="py-2 px-2.5 font-semibold">增益 $g$</th>
+                  <th class="py-2 px-2.5 font-semibold">非適配場景典型病理</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-stone-100 text-stone-600">
+                <tr>
+                  <td class="py-2 px-2.5 font-medium text-stone-900">Xavier (Glorot)</td>
+                  <td class="py-2 px-2.5">$\frac{2}{n_{\text{in}}+n_{\text{out}}}$</td>
+                  <td class="py-2 px-2.5">1.000</td>
+                  <td class="py-2 px-2.5">配 ReLU 每層變異數折半，24 層縮至 <span class="text-rose-700 font-semibold">5.85e-8</span></td>
+                </tr>
+                <tr>
+                  <td class="py-2 px-2.5 font-medium text-stone-900">Kaiming (He)</td>
+                  <td class="py-2 px-2.5">$\frac{2}{n_{\text{in}}}$</td>
+                  <td class="py-2 px-2.5">$\sqrt{2} \approx 1.414$</td>
+                  <td class="py-2 px-2.5">配無正規化 SiLU 每層衰減 0.71×，24 層崩至 <span class="text-rose-700 font-semibold">1.12e-6</span></td>
+                </tr>
+                <tr>
+                  <td class="py-2 px-2.5 font-medium text-stone-900">Orthogonal (Tanh)</td>
+                  <td class="py-2 px-2.5">$W^\top W = g^2 I$</td>
+                  <td class="py-2 px-2.5">~1.05</td>
+                  <td class="py-2 px-2.5">無限寬可達 Dynamical Isometry，但配 ReLU 仍光譜展寬</td>
+                </tr>
+                <tr>
+                  <td class="py-2 px-2.5 font-medium text-stone-900">Moment-Matched</td>
+                  <td class="py-2 px-2.5">$g^2 / n_{\text{in}}$</td>
+                  <td class="py-2 px-2.5">GELU: 1.534<br>SiLU: 1.677</td>
+                  <td class="py-2 px-2.5">匹配 $\mathbb{E}[\phi^2]$，但單靠尺度仍無法消除深層秩崩塌</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm flex flex-col justify-between space-y-4">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <h3 class="text-base font-bold text-stone-900">互動模擬 A：跨層訊號變異數指數演化</h3>
+              <span class="text-xs px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-medium">即時公式模擬</span>
+            </div>
+            <p class="text-xs text-stone-500 mb-3">
+              調整網路深度 $L$，比較不同「初始化 × 激活函數」組合下前向變異數 $\log_{10}\text{Var}(z^{(l)})$ 隨層數的指數偏移：
+            </p>
+            <div class="flex flex-wrap items-center gap-4 bg-[#faf9f6] p-3 rounded-xl border border-stone-200 mb-3">
+              <label class="text-xs font-medium text-stone-700 flex items-center gap-2">
+                <span>網路深度 $L$：<strong id="depthValLabel" class="text-teal-700">24</strong> 層</span>
+                <input id="depthSlider" type="range" min="6" max="48" step="2" value="24" class="accent-teal-700 cursor-pointer" />
+              </label>
+              <span class="text-[11px] text-stone-500">基準設定：$\text{Var}(z^{(0)})=1.0$，無正規化層</span>
+            </div>
+          </div>
+          <div class="chart-container">
+            <canvas id="depthDecayChart"></canvas>
+          </div>
+          <p class="text-xs text-stone-500 bg-stone-50 p-2.5 rounded-lg border border-stone-200">
+            <strong>關鍵觀察：</strong>Kaiming ($g=\sqrt{2}$) 搭配 ReLU ($\alpha_{\text{fwd}}=0.5$) 精確維持水平線（增益 $2 \times 0.5 = 1.0$）；若套用於二階動差僅 $0.3558$ 的 SiLU，每層乘子為 $2 \times 0.3558 = 0.7116$，24 層後指數衰減至 $10^{-3.5}$ 以下（實測含連鎖效應達 $1.12\times 10^{-6}$）。
+          </p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <div>
+            <h3 class="text-base font-bold text-stone-900">互動模擬 B：24 層網路（寬度 256）初始化實測診斷（5 種子平均）</h3>
+            <p class="text-xs text-stone-500 mt-0.5">
+              切換不同診斷指標，驗證當 $L=24$ 時「動力學等距（Dynamical Isometry）」與「表徵秩崩塌（Rank Collapse）」如何獨立於變異數保持而發生：
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-1.5" id="initMetricBtns">
+            <button data-metric="effRank" class="tab-active text-xs px-3 py-1.5 rounded-lg border font-medium transition">表徵有效秩 (滿秩=64)</button>
+            <button data-metric="cosine" class="tab-inactive text-xs px-3 py-1.5 rounded-lg border font-medium transition">成對餘弦相似度</button>
+            <button data-metric="deadNeuron" class="tab-inactive text-xs px-3 py-1.5 rounded-lg border font-medium transition">死神經元比例 (%)</button>
+            <button data-metric="logVar" class="tab-inactive text-xs px-3 py-1.5 rounded-lg border font-medium transition">輸出變異數 $\log_{10}$</button>
+            <button data-metric="svSpread" class="tab-inactive text-xs px-3 py-1.5 rounded-lg border font-medium transition">Jacobian 奇異值跨度 $\log_{10}(s_{\max}/s_{\text{med}})$</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-center">
+          <div class="lg:col-span-2">
+            <div class="chart-container">
+              <canvas id="init24BenchmarkChart"></canvas>
+            </div>
+          </div>
+          <div id="init24InsightBox" class="bg-[#faf9f6] rounded-xl border border-stone-200 p-4 space-y-2.5 text-xs sm:text-sm text-stone-700 leading-relaxed">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="sec-act-norm" class="space-y-6">
+      <div class="border-l-4 border-teal-700 pl-4">
+        <span class="text-xs font-bold uppercase tracking-wider text-teal-700">SECTION 02</span>
+        <h2 class="text-xl sm:text-2xl font-bold text-stone-900 mt-0.5">激活函數與正規化層對梯度流的影響</h2>
+        <p class="text-sm text-stone-600 mt-1.5 leading-relaxed">
+          本節對比 ReLU、GELU 與 SiLU 的負區門控與原點二階曲率（$\phi''(0)$）如何抑制死神經元，並透過矩陣微積分 Jacobian 剖析 BatchNorm、LayerNorm 與 RMSNorm 的正交投影子空間，最後比較 Post-Norm、Pre-Norm、DeepNorm 與 LayerNorm Scaling ($1/\sqrt{\ell}$) 在殘差架構下的梯度高速公路拓撲。
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-stone-200 p-6 shadow-sm space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h3 class="text-base font-bold text-stone-900">2.1 激活函數波形、導數與局部曲率對照</h3>
+              <p class="text-xs text-stone-500">切換檢視函數值 $\phi(x)$、一階導數 $\phi'(x)$ 與二階曲率 $\phi''(x)$</p>
+            </div>
+            <div class="flex gap-1.5" id="actModeBtns">
+              <button data-mode="val" class="tab-active text-xs px-2.5 py-1.5 rounded-lg border font-medium transition">函數值 $\phi(x)$</button>
+              <button data-mode="grad" class="tab-inactive text-xs px-2.5 py-1.5 rounded-lg border font-medium transition">一階導數 $\phi'(x)$</button>
+              <button data-mode="curv" class="tab-inactive text-xs px-2.5 py-1.5 rounded-lg border font-medium transition">二階曲率 $\phi''(x)$</button>
+            </div>
+          </div>
+          <div class="chart-container">
+            <canvas id="activationChart"></canvas>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-stone-200 bg-stone-50 text-stone-700">
+                  <th class="py-2 px-2">激活函數</th>
+                  <th class="py-2 px-2">原點曲率 $\phi''(0)$</th>
+                  <th class="py-2 px-2">負區極小值</th>
+                  <th class="py-2 px-2">導數極小值</th>
+                  <th class="py-2 px-2">24層死神經元率</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-stone-100 text-stone-600">
+                <tr>
+                  <td class="py-2 px-2 font-semibold text-rose-700">ReLU</td>
+                  <td class="py-2 px-2">不存在（尖點）</td>
+                  <td class="py-2 px-2">0.0000</td>
+                  <td class="py-2 px-2">0.0000 ($x&lt;0$)</td>
+                  <td class="py-2 px-2 font-bold text-rose-700">34.22%</td>
+                </tr>
+                <tr>
+                  <td class="py-2 px-2 font-semibold text-teal-700">GELU</td>
+                  <td class="py-2 px-2">0.79788 ($\sqrt{2/\pi}$)</td>
+                  <td class="py-2 px-2">-0.1700 ($x=-0.75$)</td>
+                  <td class="py-2 px-2">-0.1289 ($x=-\sqrt{2}$)</td>
+                  <td class="py-2 px-2 font-bold text-teal-700">1.48%</td>
+                </tr>
+                <tr>
+                  <td class="py-2 px-2 font-semibold text-amber-700">SiLU (Swish)</td>
+                  <td class="py-2 px-2">0.50000</td>
+                  <td class="py-2 px-2">-0.2785 ($x=-1.28$)</td>
+                  <td class="py-2 px-2">-0.0998 ($x=-2.40$)</td>
+                  <td class="py-2 px-2 font-bold text-amber-700">0.55%</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-stone-200 p-6 shadow-sm flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <h3 class="text-base font-bold text-stone-900">2.2 正規化算子反向 Jacobian 與系統特性</h3>
+            <p class="text-xs text-stone-600 leading-relaxed">
+              Santurkar 等人（2018）證明正規化的核心並非消除協變數偏移，而是改善損失地形的 Lipschitz 平滑性；Daneshmand 等人（2020）則證明其能阻斷表徵秩崩塌。點擊下方切換檢視三種正規化的數學投影與系統開銷：
+            </p>
+            <div class="grid grid-cols-3 gap-1.5" id="normSelectBtns">
+              <button data-norm="bn" class="tab-inactive text-xs py-2 px-2 rounded-lg border font-semibold transition">BatchNorm</button>
+              <button data-norm="ln" class="tab-inactive text-xs py-2 px-2 rounded-lg border font-semibold transition">LayerNorm</button>
+              <button data-norm="rms" class="tab-active text-xs py-2 px-2 rounded-lg border font-semibold transition">RMSNorm</button>
+            </div>
+            <div id="normDetailPanel" class="bg-[#faf9f6] rounded-xl border border-stone-200 p-4 space-y-2.5 text-xs text-stone-700 leading-relaxed">
+            </div>
+          </div>
+
+          <div class="bg-teal-50/70 rounded-xl border border-teal-200 p-3.5 text-xs text-teal-900">
+            <strong>系統工程關鍵結論：</strong>正規化層算術強度極低，屬於 <strong>HBM 記憶體頻寬受限</strong>算子。RMSNorm 省去均值減法與偏置讀寫，實現 <strong>7%–64%</strong> 加速且極利單遍 Triton 核心融合，成為 LLaMA、Qwen、DeepSeek 標配。
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-stone-900">2.3 殘差正規化拓撲比較：Post-Norm vs. Pre-Norm vs. DeepNorm vs. LNS</h3>
+            <p class="text-xs text-stone-500">選擇不同殘差正規化架構，檢視其前向結構、反向梯度傳遞行為與「深度詛咒（Curse of Depth）」修復機制：</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5" id="topoBtns">
+            <button data-topo="post" class="tab-inactive text-xs px-3 py-1.5 rounded-lg border font-medium transition">Post-Norm</button>
+            <button data-topo="pre" class="tab-inactive text-xs px-3 py-1.5 rounded-lg border font-medium transition">Pre-Norm</button>
+            <button data-topo="deep" class="tab-inactive text-xs px-3 py-1.5 rounded-lg border font-medium transition">DeepNorm (千層)</button>
+            <button data-topo="lns" class="tab-active text-xs px-3 py-1.5 rounded-lg border font-medium transition">Pre-Norm + LNS ($1/\sqrt{\ell}$)</button>
+          </div>
+        </div>
+
+        <div id="topoDisplayCard" class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-[#faf9f6] rounded-xl border border-stone-200 p-5">
+        </div>
+      </div>
+    </section>
+
+    <section id="sec-opt" class="space-y-6">
+      <div class="border-l-4 border-teal-700 pl-4">
+        <span class="text-xs font-bold uppercase tracking-wider text-teal-700">SECTION 03</span>
+        <h2 class="text-xl sm:text-2xl font-bold text-stone-900 mt-0.5">經典與現代最佳化器動力學對照</h2>
+        <p class="text-sm text-stone-600 mt-1.5 leading-relaxed">
+          本節拆解 AdamW 解耦權重衰減（Decoupled Weight Decay）修正 $L_2$ 正則化強度反轉的數學本質，橫向比較 Lion、Sophia 與 Muon（Newton-Schulz 矩陣正交化）的曲率適應與適用邊界，並提供<strong>Newton-Schulz 奇異值壓縮模擬器</strong>與<strong>混合精度顯存牆計算器</strong>。
+        </p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm space-y-5">
+        <div class="flex flex-wrap gap-1.5" id="optTabBtns">
+          <button data-opt="adamw" class="tab-active text-xs px-3 py-1.5 rounded-lg border font-semibold transition">AdamW vs. Adam+L2</button>
+          <button data-opt="muon" class="tab-inactive text-xs px-3 py-1.5 rounded-lg border font-semibold transition">Muon / D-Muon (2024–2025)</button>
+          <button data-opt="lion" class="tab-inactive text-xs px-3 py-1.5 rounded-lg border font-semibold transition">Lion (NeurIPS 2023)</button>
+          <button data-opt="sophia" class="tab-inactive text-xs px-3 py-1.5 rounded-lg border font-semibold transition">Sophia (ICLR 2024)</button>
+          <button data-opt="sgdm" class="tab-inactive text-xs px-3 py-1.5 rounded-lg border font-semibold transition">SGD+M & RMSProp</button>
+        </div>
+
+        <div id="optDetailContainer" class="bg-[#faf9f6] rounded-xl border border-stone-200 p-5">
+        </div>
+
+        <div class="bg-amber-50/60 rounded-xl border border-amber-200 p-4 text-xs sm:text-sm text-stone-700 leading-relaxed">
+          <strong>Warmup + Cosine Decay 與泛化落差力學：</strong>Kunstner 等人（ICLR 2023）透過全批次實驗證實，Transformer 上 Adam 領先 SGD 的主因並非隨機雜訊，而是類符號下降能讓弱曲率／低頻維度獲得均勻更新。Kalra &amp; Barkeshli（NeurIPS 2024）則指出 <strong>Warmup</strong> 的核心機制是藉由「彈射效應（Catapult Mechanism）」引導模型脫離高銳度初始化盆地，使其能承受更大的目標峰值學習率 $\eta_{\text{trgt}}$，隨後再透過 Cosine Decay 退火至 $0.1\eta_{\text{trgt}}$。
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm flex flex-col justify-between space-y-4">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <h3 class="text-base font-bold text-stone-900">互動模擬 C：Muon 五次 Newton-Schulz 正交化</h3>
+              <span class="text-xs px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 font-medium">譜範數最速下降</span>
+            </div>
+            <p class="text-xs text-stone-500 mb-3">
+              觀察條件數高達 1,000 的病態 $128\times 128$ 動量矩陣，經由 Muon 的五次多項式迭代 $X_k = aX_{k-1} + b(X_{k-1}X_{k-1}^\top)X_{k-1} + c(X_{k-1}X_{k-1}^\top)^2 X_{k-1}$ 後，奇異值如何迅速向 1 附近聚集：
+            </p>
+            <div class="flex items-center gap-3 bg-[#faf9f6] p-3 rounded-xl border border-stone-200 mb-3">
+              <span class="text-xs font-medium text-stone-700">迭代步數 $k$：</span>
+              <div class="flex gap-1.5" id="nsStepBtns">
+                <button data-step="0" class="tab-inactive text-xs px-2.5 py-1 rounded border font-semibold">k=0 (初始歸一化)</button>
+                <button data-step="1" class="tab-inactive text-xs px-2.5 py-1 rounded border font-semibold">k=1</button>
+                <button data-step="3" class="tab-inactive text-xs px-2.5 py-1 rounded border font-semibold">k=3</button>
+                <button data-step="5" class="tab-active text-xs px-2.5 py-1 rounded border font-semibold">k=5 (Muon 預設)</button>
+              </div>
+            </div>
+          </div>
+          <div class="chart-container">
+            <canvas id="nsSpectrumChart"></canvas>
+          </div>
+          <p class="text-xs text-stone-500 bg-stone-50 p-2.5 rounded-lg border border-stone-200">
+            <strong>數值實測結論：</strong>僅需 5 步 `bf16` 矩陣乘法（端到端延遲僅 +1%–3%），即可將原本跨越 $0.01$ 至 $10.0$ 的病態奇異值壓縮至 $0.1552$–$1.2023$（中位數 $0.7974$），大幅抬升弱曲率方向更新並配合 $0.2\sqrt{\max(A,B)}$ 對齊 AdamW 更新 RMS。
+          </p>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm flex flex-col justify-between space-y-4">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <h3 class="text-base font-bold text-stone-900">互動模擬 D：混合精度訓練「靜態顯存牆」會計</h3>
+              <span class="text-xs px-2 py-0.5 rounded bg-rose-50 text-rose-800 border border-rose-200 font-medium">Systems Engineering</span>
+            </div>
+            <p class="text-xs text-stone-500 mb-3">
+              選擇模型參數量規模，比較 BF16 權重（2B）+ BF16 梯度（2B）+ FP32 主權重（4B）+ 優化器狀態的總靜態顯存（GiB）與單節點 8×80GB（640 GiB）紅線：
+            </p>
+            <div class="flex flex-wrap items-center gap-2 bg-[#faf9f6] p-3 rounded-xl border border-stone-200 mb-3" id="modelSizeBtns">
+              <span class="text-xs font-medium text-stone-700">模型規模：</span>
+              <button data-size="7" class="tab-inactive text-xs px-2.5 py-1 rounded border font-semibold">7B</button>
+              <button data-size="13" class="tab-inactive text-xs px-2.5 py-1 rounded border font-semibold">13B</button>
+              <button data-size="70" class="tab-active text-xs px-2.5 py-1 rounded border font-semibold">70B (LLaMA 級別)</button>
+              <button data-size="405" class="tab-inactive text-xs px-2.5 py-1 rounded border font-semibold">405B</button>
+            </div>
+          </div>
+          <div class="chart-container">
+            <canvas id="vramWallChart"></canvas>
+          </div>
+          <p id="vramInsightText" class="text-xs text-stone-500 bg-stone-50 p-2.5 rounded-lg border border-stone-200">
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section id="sec-llm" class="space-y-6">
+      <div class="border-l-4 border-teal-700 pl-4">
+        <span class="text-xs font-bold uppercase tracking-wider text-teal-700">SECTION 04</span>
+        <h2 class="text-xl sm:text-2xl font-bold text-stone-900 mt-0.5">與現代 LLM 訓練機制的跨領域連結</h2>
+        <p class="text-sm text-stone-600 mt-1.5 leading-relaxed">
+          現代大型語言模型（Transformer）由數十至上百層高維 SwiGLU MLP 與 Self-Attention 交錯堆疊。本節將前文剖析的每一項深層 MLP 梯度流病理與系統瓶頸，一對一映射至 LLaMA 3、DeepSeek、Qwen 與 Moonlight 等現代 LLM 的工程穩定性標配。
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div class="bg-white rounded-xl border border-stone-200 p-5 shadow-sm space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold px-2 py-0.5 rounded bg-rose-50 text-rose-700">病理：Post-LN 更新爆炸</span>
+            <span class="text-xs font-semibold text-teal-700">→ Pre-RMSNorm + LNS</span>
+          </div>
+          <h4 class="text-sm font-bold text-stone-900">恆等梯度高速公路與深度縮放</h4>
+          <p class="text-xs text-stone-600 leading-relaxed">
+            Pre-Norm 建立無阻礙反向恆等通道使全網初始化梯度均勻為 $O(1/\sqrt{L})$；RMSNorm 省去均值歸約加速 HBM 融合；進一步搭配 DeepNorm 或 LayerNorm Scaling ($1/\sqrt{\ell}$) 可消除深層退化為恆等映射的「深度詛咒」。
+          </p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-stone-200 p-5 shadow-sm space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold px-2 py-0.5 rounded bg-rose-50 text-rose-700">病理：Logit 內積飽和</span>
+            <span class="text-xs font-semibold text-teal-700">→ QK-Norm &amp; z-loss</span>
+          </div>
+          <h4 class="text-sm font-bold text-stone-900">高維注意力熵崩塌抑制</h4>
+          <p class="text-xs text-stone-600 leading-relaxed">
+            高維 Query 與 Key 內積隨訓練成長會引發 Softmax 飽和與梯度消失。Wortsman 等人（ICLR 2024）證實對每個 Head 的 $Q, K$ 施加 RMSNorm/LN 並加入 z-loss 正則，能顯著提高最大穩定學習率上限。
+          </p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-stone-200 p-5 shadow-sm space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold px-2 py-0.5 rounded bg-rose-50 text-rose-700">病理：寬度擴展尺度失配</span>
+            <span class="text-xs font-semibold text-teal-700">→ $\mu$P 最大更新參數化</span>
+          </div>
+          <h4 class="text-sm font-bold text-stone-900">跨模型規模零樣本超參遷移</h4>
+          <p class="text-xs text-stone-600 leading-relaxed">
+            Yang 等人（2022）透過精確的寬度依賴初始化與學習率縮放，確保隱藏激活單步更新量恆為 $\Theta(1)$，實現於 40M 小代理模型調優超參後直接零樣本遷移至 6.7B 大模型（調參僅佔總算力 7%）。
+          </p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-stone-200 p-5 shadow-sm space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold px-2 py-0.5 rounded bg-rose-50 text-rose-700">病理：非平滑陡崖梯度爆炸</span>
+            <span class="text-xs font-semibold text-teal-700">→ Global Grad Clip (1.0)</span>
+          </div>
+          <h4 class="text-sm font-bold text-stone-900">$(L_0, L_1)$-平滑地形自動減速</h4>
+          <p class="text-xs text-stone-600 leading-relaxed">
+            Zhang 等人（ICLR 2020）指出神經網路損失滿足 $\|\nabla^2 f\| \le L_0 + L_1\|\nabla f\|$；全域梯度範數裁切（閾值 `1.0`）在局部曲率陡峭處自動縮短步長，防止訓練軌跡飛出穩定盆地。
+          </p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-stone-200 p-5 shadow-sm space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold px-2 py-0.5 rounded bg-rose-50 text-rose-700">病理：時間相關梯度脈衝</span>
+            <span class="text-xs font-semibold text-teal-700">→ AdamW $\beta_2 = 0.95$</span>
+          </div>
+          <h4 class="text-sm font-bold text-stone-900">縮短二階動量記憶視窗抗 Spike</h4>
+          <p class="text-xs text-stone-600 leading-relaxed">
+            Molybog 等人（2023）揭示時間相關梯度突波會引發 Adam Loss Spike。現代 LLM 將 $\beta_2$ 從預設 $0.999$（記憶長度 1,000 步）調降至 $0.95$（20 步），搭配 $\beta_1=0.9, \lambda=0.1$ 大幅增強阻尼能力。
+          </p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-stone-200 p-5 shadow-sm space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold px-2 py-0.5 rounded bg-rose-50 text-rose-700">瓶頸：16 B/p 跨節點顯存牆</span>
+            <span class="text-xs font-semibold text-teal-700">→ ZeRO-1 Distributed Muon</span>
+          </div>
+          <h4 class="text-sm font-bold text-stone-900">分片動量更新與低通訊正交化</h4>
+          <p class="text-xs text-stone-600 leading-relaxed">
+            Moonshot AI（2025）將 ZeRO-1 結合 Muon：梯度 Reduce-Scatter 後更新本地單一動量分片，再 `bf16` Gather 執行 5 步 Newton-Schulz；總通訊僅為 AdamW 的 1.0×–1.25×，卻省下 50% 優化器狀態顯存。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section id="sec-colab" class="space-y-6">
+      <div class="border-l-4 border-teal-700 pl-4">
+        <span class="text-xs font-bold uppercase tracking-wider text-teal-700">SECTION 05</span>
+        <h2 class="text-xl sm:text-2xl font-bold text-stone-900 mt-0.5">可複現的 Colab 實驗設計規格（T4 / L4 15 分鐘基準套件）</h2>
+        <p class="text-sm text-stone-600 mt-1.5 leading-relaxed">
+          針對單張 Colab T4（16GB, 300 GB/s）或 L4（24GB, 300 GB/s）均受限於 HBM 頻寬與小算子啟動延遲的硬體特性，本節制定了採用全量常駐顯存 CIFAR-10（600 MB VRAM）、24 層 × 寬度 512 主架構（15 Epochs = 2,925 步）的 <strong>16 組控制變因實驗矩陣</strong>，以及五張核心診斷圖表的互動式預期結果預覽。
+        </p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <div>
+            <h3 class="text-base font-bold text-stone-900">5.1 三階段 16 組對照實驗矩陣（T4 總計 ~9.4 分鐘 / L4 ~4.5 分鐘）</h3>
+            <p class="text-xs text-stone-500">點擊模組按鈕篩選實驗組別，檢視各組的超參數配置與預期觀察病理：</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5" id="expFilterBtns">
+            <button data-group="ALL" class="tab-active text-xs px-3 py-1.5 rounded-lg border font-medium transition">全部 16 組</button>
+            <button data-group="A" class="tab-inactive text-xs px-3 py-1.5 rounded-lg border font-medium transition">模組 A：初始化與激活 (A1–A5)</button>
+            <button data-group="B" class="tab-inactive text-xs px-3 py-1.5 rounded-lg border font-medium transition">模組 B：正規化與殘差拓撲 (B1–B5)</button>
+            <button data-group="C" class="tab-inactive text-xs px-3 py-1.5 rounded-lg border font-medium transition">模組 C：現代最佳化器對照 (C1–C6)</button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-stone-200 bg-stone-50 text-stone-700">
+                <th class="py-2.5 px-3 font-semibold">編號</th>
+                <th class="py-2.5 px-3 font-semibold">初始化</th>
+                <th class="py-2.5 px-3 font-semibold">激活函數</th>
+                <th class="py-2.5 px-3 font-semibold">正規化與殘差拓撲</th>
+                <th class="py-2.5 px-3 font-semibold">最佳化器與核心超參數</th>
+                <th class="py-2.5 px-3 font-semibold">核心驗證假說與預期觀察現象</th>
+              </tr>
+            </thead>
+            <tbody id="expMatrixBody" class="divide-y divide-stone-100 text-stone-600">
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <div>
+            <h3 class="text-base font-bold text-stone-900">5.2 五張核心診斷圖表互動預覽（理論預期曲線模擬）</h3>
+            <p class="text-xs text-stone-500">選擇要預覽的 Colab 自動化診斷圖表，檢視低開銷 Hook 採樣指標所呈現的關鍵物理訊號：</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5" id="diagChartBtns">
+            <button data-diag="gradNorm" class="tab-active text-xs px-2.5 py-1.5 rounded-lg border font-medium transition">1. 逐層梯度範數剖面</button>
+            <button data-diag="actVar" class="tab-inactive text-xs px-2.5 py-1.5 rounded-lg border font-medium transition">2. 前向變異數深度演化</button>
+            <button data-diag="rankCollapse" class="tab-inactive text-xs px-2.5 py-1.5 rounded-lg border font-medium transition">3. 表徵有效秩軌跡</button>
+            <button data-diag="optLoss" class="tab-inactive text-xs px-2.5 py-1.5 rounded-lg border font-medium transition">4. 最佳化器 Val Loss 收斂</button>
+            <button data-diag="sysCost" class="tab-inactive text-xs px-2.5 py-1.5 rounded-lg border font-medium transition">5. 系統步時與優化器顯存</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-center">
+          <div class="lg:col-span-2">
+            <div class="chart-container">
+              <canvas id="diagPreviewChart"></canvas>
+            </div>
+          </div>
+          <div id="diagInsightBox" class="bg-[#faf9f6] rounded-xl border border-stone-200 p-4 space-y-2.5 text-xs sm:text-sm text-stone-700 leading-relaxed">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-stone-900">六、關鍵經典與近期論文清單（精選核心文獻索引）</h3>
+        <span class="text-xs text-stone-500">涵蓋 2010–2025 理論與系統代表作</span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs text-stone-600">
+        <div class="p-3 rounded-lg bg-[#faf9f6] border border-stone-200">
+          <strong class="text-stone-900">Glorot &amp; Bengio (2010) / He et al. (2015)</strong><br>
+          建立線性與 ReLU 假設下的前後向變異數保持條件（Xavier 與 Kaiming 初始化）。
+        </div>
+        <div class="p-3 rounded-lg bg-[#faf9f6] border border-stone-200">
+          <strong class="text-stone-900">Poole et al. (2016) / Pennington et al. (2017)</strong><br>
+          揭示深層網路 Edge of Chaos 相圖與自由機率論 Jacobian 奇異值動力學等距條件。
+        </div>
+        <div class="p-3 rounded-lg bg-[#faf9f6] border border-stone-200">
+          <strong class="text-stone-900">Lu et al. (2020) / Feng et al. (2022)</strong><br>
+          嚴格證明對稱初始化深層 ReLU 必趨全網死亡，並以流形秩定理形式化表徵秩崩塌。
+        </div>
+        <div class="p-3 rounded-lg bg-[#faf9f6] border border-stone-200">
+          <strong class="text-stone-900">Santurkar et al. (2018) / Daneshmand et al. (2020)</strong><br>
+          證明 BatchNorm 改善損失地形 Lipschitz 平滑性並在隨機網路中有效阻斷秩崩塌。
+        </div>
+        <div class="p-3 rounded-lg bg-[#faf9f6] border border-stone-200">
+          <strong class="text-stone-900">Zhang &amp; Sennrich (2019) / Xiong et al. (2020)</strong><br>
+          提出省去均值計算並加速 7%–64% 的 RMSNorm，並證明 Pre-LN $O(1/\sqrt{L})$ 均勻梯度優勢。
+        </div>
+        <div class="p-3 rounded-lg bg-[#faf9f6] border border-stone-200">
+          <strong class="text-stone-900">Wang et al. (DeepNet, 2022) / Sun et al. (NeurIPS 2025)</strong><br>
+          分別解決 Post-LN 更新爆炸（DeepNorm 千層擴展）與 Pre-LN 深層恆等退化（LNS $1/\sqrt{\ell}$）。
+        </div>
+        <div class="p-3 rounded-lg bg-[#faf9f6] border border-stone-200">
+          <strong class="text-stone-900">Kunstner et al. (2023) / Kalra &amp; Barkeshli (2024)</strong><br>
+          證實類符號幾何解釋 Adam 領先 SGD，並揭示 Warmup 透過彈射效應引導模型脫離高銳度區。
+        </div>
+        <div class="p-3 rounded-lg bg-[#faf9f6] border border-stone-200">
+          <strong class="text-stone-900">Chen et al. (Lion, 2023) / Liu et al. (Sophia, 2024)</strong><br>
+          提出單緩衝區符號動量 Lion 與低頻裁切對角 Hessian 最佳化器 Sophia，探索超越 AdamW 邊界。
+        </div>
+        <div class="p-3 rounded-lg bg-[#faf9f6] border border-stone-200">
+          <strong class="text-stone-900">Jordan et al. (2024) / Liu et al. (Muon, 2025) / Semenov et al. (2025)</strong><br>
+          以 5 步 Newton-Schulz 正交化實現譜範數最速下降，省 50% 優化器顯存並釐清長週期預訓練邊界。
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (typeof renderMathInElement === 'function') {
+        renderMathInElement(document.body, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$', right: '$', display: false }
+          ],
+          throwOnError: false
+        });
+      }
+
+      const wrapLabel = (label, maxLen = 16) => {
+        if (label.length <= maxLen) return label;
+        const words = label.split(' ');
+        const lines = [];
+        let current = '';
+        words.forEach(w => {
+          if ((current + ' ' + w).trim().length <= maxLen) {
+            current = (current + ' ' + w).trim();
+          } else {
+            if (current) lines.push(current);
+            current = w;
+          }
+        });
+        if (current) lines.push(current);
+        return lines;
+      };
+
+      const commonTooltip = {
+        backgroundColor: 'rgba(28, 25, 23, 0.94)',
+        titleFont: { size: 12, weight: 'bold' },
+        bodyFont: { size: 12 },
+        padding: 10,
+        cornerRadius: 8
+      };
+
+      let depthChart = null;
+      const updateDepthChart = (maxDepth) => {
+        const layers = Array.from({ length: maxDepth + 1 }, (_, i) => `L${i}`);
+        const calcSeries = (gainSq, alphaFwd) => {
+          const ratio = gainSq * alphaFwd;
+          return layers.map((_, l) => Math.max(-18, Math.min(10, l * Math.log10(ratio))));
+        };
+
+        const datasets = [
+          {
+            label: 'Kaiming + ReLU (增益保持: 2.0 × 0.50 = 1.00)',
+            data: calcSeries(2.0, 0.5),
+            borderColor: '#0f766e',
+            backgroundColor: '#0f766e',
+            borderWidth: 2.5,
+            pointRadius: 0
+          },
+          {
+            label: 'Kaiming + GELU (無正規化: 2.0 × 0.425 = 0.85)',
+            data: calcSeries(2.0, 0.42522),
+            borderColor: '#d97706',
+            backgroundColor: '#d97706',
+            borderWidth: 2,
+            borderDash: [5, 4],
+            pointRadius: 0
+          },
+          {
+            label: 'Kaiming + SiLU (無正規化: 2.0 × 0.356 = 0.71)',
+            data: calcSeries(2.0, 0.35578),
+            borderColor: '#9333ea',
+            backgroundColor: '#9333ea',
+            borderWidth: 2,
+            pointRadius: 0
+          },
+          {
+            label: 'Xavier + ReLU (嚴重衰減: 1.0 × 0.50 = 0.50)',
+            data: calcSeries(1.0, 0.5),
+            borderColor: '#be123c',
+            backgroundColor: '#be123c',
+            borderWidth: 2.5,
+            pointRadius: 0
+          }
+        ];
+
+        const ctx = document.getElementById('depthDecayChart').getContext('2d');
+        if (depthChart) {
+          depthChart.data.labels = layers;
+          depthChart.data.datasets = datasets;
+          depthChart.update();
+        } else {
+          depthChart = new Chart(ctx, {
+            type: 'line',
+            data: { labels: layers, datasets },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              interaction: { mode: 'index', intersect: false },
+              plugins: {
+                legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
+                tooltip: commonTooltip
+              },
+              scales: {
+                x: { grid: { display: false }, ticks: { maxTicksLimit: 9, font: { size: 11 } } },
+                y: {
+                  title: { display: true, text: 'log10 Var(z^(l))', font: { size: 11 } },
+                  grid: { color: '#e7e5e4' },
+                  ticks: { font: { size: 11 } }
+                }
+              }
+            }
+          });
+        }
+      };
+
+      const depthSlider = document.getElementById('depthSlider');
+      const depthValLabel = document.getElementById('depthValLabel');
+      depthSlider.addEventListener('input', (e) => {
+        const val = parseInt(e.target.value, 10);
+        depthValLabel.textContent = val;
+        updateDepthChart(val);
+      });
+      updateDepthChart(24);
+
+      const init24Data = {
+        labels: ['Xavier+ReLU', 'Kaiming+ReLU', 'Kaiming+GELU', 'Kaiming+SiLU', 'Ortho+Tanh', 'Kaiming+ReLU+LN'],
+        effRank: {
+          title: '表徵有效秩 Effective Rank (Batch=64, 滿秩=64)',
+          values: [2.14, 2.14, 14.82, 16.35, 60.95, 58.81],
+          colors: ['#be123c', '#e11d48', '#d97706', '#f59e0b', '#0f766e', '#0d9488'],
+          insight: '<strong>表徵秩崩塌診斷：</strong><code>Kaiming + ReLU</code> 雖修正了尺度，但因 ReLU 將表徵限制於非負象限，24 層後有效秩仍崩塌至 <strong>2.14 / 64</strong>。<code>Orthogonal + Tanh</code>（60.95）與加入 <code>LayerNorm</code>（58.81）透過對稱分佈或幾何球面投影成功維持近滿秩表徵。'
+        },
+        cosine: {
+          title: '樣本間平均成對餘弦相似度 (越接近 0 越具區辨力)',
+          values: [0.9650, 0.9650, 0.4424, 0.4089, -0.0001, 0.0064],
+          colors: ['#be123c', '#e11d48', '#d97706', '#f59e0b', '#0f766e', '#0d9488'],
+          insight: '<strong>正向錐體同向塌縮：</strong>無正規化 ReLU 網路的餘弦相似度高達 <strong>0.9650</strong>，代表不同輸入樣本在深層幾乎收束至同一方向；GELU/SiLU 因允許微弱負輸出而降至 ~0.41–0.44；加入 LayerNorm 則徹底歸零（<strong>0.0064</strong>）。'
+        },
+        deadNeuron: {
+          title: '24 層全網平均死神經元比例 (%)',
+          values: [34.22, 34.22, 1.48, 0.55, 0.00, 0.00],
+          colors: ['#be123c', '#e11d48', '#d97706', '#f59e0b', '#0f766e', '#0d9488'],
+          insight: '<strong>Dying ReLU 實證：</strong>對稱初始化下無正規化 ReLU 網路高達 <strong>34.22%</strong> 神經元在初始化即處於零輸出死區；GELU 與 SiLU 憑藉負區微弱負梯度將比例驟降至 <strong>1.48%</strong> 與 <strong>0.55%</strong>，LayerNorm 則透過重新中心化將死亡率徹底清零（<strong>0.00%</strong>）。'
+        },
+        logVar: {
+          title: '第 24 層輸出激活變異數 log10 Var(H^(24))',
+          values: [-7.23, -0.008, -1.65, -5.95, -0.18, 0.00],
+          colors: ['#be123c', '#0f766e', '#d97706', '#9333ea', '#0d9488', '#0284c7'],
+          insight: '<strong>二階動差精準匹配：</strong><code>Kaiming + ReLU</code> 輸出變異數為 <strong>0.981</strong>（$\log_{10} \approx -0.008$），較 Xavier（$5.85\times 10^{-8}$）提升近八個數量級；無正規化 SiLU 因標準常態二階動差僅 0.3558，若未改用 1.677 增益則衰減至 $1.12\times 10^{-6}$。'
+        },
+        svSpread: {
+          title: 'Jacobian 奇異值跨度 log10(s_max / s_med)（越小越接近動力學等距）',
+          values: [16.25, 16.25, 9.40, 8.85, 0.61, 2.15],
+          colors: ['#be123c', '#e11d48', '#d97706', '#f59e0b', '#0f766e', '#0d9488'],
+          insight: '<strong>動力學等距驗證：</strong><code>Kaiming + ReLU</code> 的 $s_{\max}=8.91$ 與 $s_{\text{med}}=5.01\times 10^{-16}$ 之間存在超過 <strong>16 個數量級</strong>斷層；<code>Orthogonal + Tanh</code>（$s_{\max}=0.720, s_{\text{med}}=0.176$）跨度僅 0.61 個數量級，高度逼近 Dynamical Isometry。'
+        }
+      };
+
+      let init24Chart = null;
+      const updateInit24Chart = (metricKey) => {
+        const spec = init24Data[metricKey];
+        document.getElementById('init24InsightBox').innerHTML = spec.insight;
+        const ctx = document.getElementById('init24BenchmarkChart').getContext('2d');
+        if (init24Chart) {
+          init24Chart.data.datasets[0].label = spec.title;
+          init24Chart.data.datasets[0].data = spec.values;
+          init24Chart.data.datasets[0].backgroundColor = spec.colors;
+          init24Chart.update();
+        } else {
+          init24Chart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+              labels: init24Data.labels.map(l => wrapLabel(l, 14)),
+              datasets: [{
+                label: spec.title,
+                data: spec.values,
+                backgroundColor: spec.colors,
+                borderRadius: 6
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: { display: true, position: 'top', labels: { font: { size: 11 } } },
+                tooltip: commonTooltip
+              },
+              scales: {
+                x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+                y: { grid: { color: '#e7e5e4' }, ticks: { font: { size: 11 } } }
+              }
+            }
+          });
+        }
+      };
+
+      document.getElementById('initMetricBtns').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-metric]');
+        if (!btn) return;
+        document.querySelectorAll('#initMetricBtns button').forEach(b => {
+          b.className = b === btn
+            ? 'tab-active text-xs px-3 py-1.5 rounded-lg border font-medium transition'
+            : 'tab-inactive text-xs px-3 py-1.5 rounded-lg border font-medium transition';
+        });
+        updateInit24Chart(btn.dataset.metric);
+      });
+      updateInit24Chart('effRank');
+
+      const erf = (x) => {
+        const sign = x >= 0 ? 1 : -1;
+        x = Math.abs(x);
+        const a1 = 0.254829592, a2 = -0.284496736, a3 = 1.421413741, a4 = -1.453152027, a5 = 1.061405429, p = 0.3275911;
+        const t = 1.0 / (1.0 + p * x);
+        const y = 1.0 - (((((a5 * t + a4) * t) + a3) * t + a2) * t + a1) * t * Math.exp(-x * x);
+        return sign * y;
+      };
+      const normCdf = (x) => 0.5 * (1 + erf(x / Math.SQRT2));
+      const normPdf = (x) => Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI);
+      const sigmoid = (x) => 1 / (1 + Math.exp(-x));
+
+      const xs = Array.from({ length: 81 }, (_, i) => -4 + i * 0.1);
+      const actCurves = {
+        val: {
+          title: '激活函數輸出值 φ(x)',
+          relu: xs.map(x => Math.max(0, x)),
+          gelu: xs.map(x => x * normCdf(x)),
+          silu: xs.map(x => x * sigmoid(x))
+        },
+        grad: {
+          title: '一階導數 φ\'(x)（負區非零梯度避免死神經元）',
+          relu: xs.map(x => (x > 0 ? 1 : 0)),
+          gelu: xs.map(x => normCdf(x) + x * normPdf(x)),
+          silu: xs.map(x => { const s = sigmoid(x); return s * (1 + x * (1 - s)); })
+        },
+        curv: {
+          title: '二階導數（局部曲率）φ\'\'(x)（平滑曲率利於二階優化）',
+          relu: xs.map(() => 0),
+          gelu: xs.map(x => (2 - x * x) * normPdf(x)),
+          silu: xs.map(x => { const s = sigmoid(x); return s * (1 - s) * (2 + x * (1 - 2 * s)); })
+        }
+      };
+
+      let actChart = null;
+      const updateActChart = (mode) => {
+        const d = actCurves[mode];
+        const datasets = [
+          { label: 'ReLU', data: d.relu, borderColor: '#be123c', borderWidth: 2.2, pointRadius: 0 },
+          { label: 'GELU', data: d.gelu, borderColor: '#0f766e', borderWidth: 2.5, pointRadius: 0 },
+          { label: 'SiLU (Swish)', data: d.silu, borderColor: '#d97706', borderWidth: 2.2, borderDash: [4, 3], pointRadius: 0 }
+        ];
+        const ctx = document.getElementById('activationChart').getContext('2d');
+        if (actChart) {
+          actChart.options.plugins.title.text = d.title;
+          actChart.data.datasets = datasets;
+          actChart.update();
+        } else {
+          actChart = new Chart(ctx, {
+            type: 'line',
+            data: { labels: xs.map(v => v.toFixed(1)), datasets },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              interaction: { mode: 'index', intersect: false },
+              plugins: {
+                title: { display: true, text: d.title, font: { size: 12 } },
+                legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
+                tooltip: commonTooltip
+              },
+              scales: {
+                x: { grid: { display: false }, ticks: { maxTicksLimit: 9, font: { size: 11 } } },
+                y: { grid: { color: '#e7e5e4' }, ticks: { font: { size: 11 } } }
+              }
+            }
+          });
+        }
+      };
+
+      document.getElementById('actModeBtns').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-mode]');
+        if (!btn) return;
+        document.querySelectorAll('#actModeBtns button').forEach(b => {
+          b.className = b === btn
+            ? 'tab-active text-xs px-2.5 py-1.5 rounded-lg border font-medium transition'
+            : 'tab-inactive text-xs px-2.5 py-1.5 rounded-lg border font-medium transition';
+        });
+        updateActChart(btn.dataset.mode);
+      });
+      updateActChart('val');
+
+      const normSpecs = {
+        bn: {
+          title: 'BatchNorm（批次維度跨樣本正規化）',
+          math: '$$\\frac{\\partial \\mathcal{L}}{\\partial x_{bj}} = \\frac{1}{\\sigma_j}\\left(\\delta_{bj} - \\frac{1}{B}\\sum_{k=1}^{B}\\delta_{kj} - \\frac{\\hat{x}_{bj}}{B}\\sum_{k=1}^{B}\\delta_{kj}\\hat{x}_{kj}\\right)$$',
+          desc: '<strong>幾何與系統特性：</strong>在批次維度上隱式正交投影梯度，視覺 CNN 任務測試誤差常優於 LN/RMSNorm；但存在訓練／推論統計量差異、小 Micro-batch 估計失真，且多卡訓練需高延遲 <code>SyncBatchNorm</code> All-Reduce 同步。'
+        },
+        ln: {
+          title: 'LayerNorm（特徵維度中心化＋尺度正規化）',
+          math: '$$J_{\\text{LN}}(x) = \\frac{1}{\\sigma}\\left(I - \\frac{1}{d}\\mathbf{1}\\mathbf{1}^\\top - \\frac{1}{d} y y^\\top\\right), \\quad \\|J_{\\text{LN}}(x)\\|_2 = O\\!\\left(\\frac{\\sqrt{d}}{\\|x\\|_2}\\right)$$',
+          desc: '<strong>雙重正交投影（$(d-2)$ 維超平面）：</strong>同時滿足 $\\mathbf{1}^\\top J_{\\text{LN}} = \\mathbf{0}$ 與 $y^\\top J_{\\text{LN}} = \\mathbf{0}$，切斷範數膨脹回饋迴路；但 HBM 需執行均值與變異數雙重歸約並維護額外偏置參數。'
+        },
+        rms: {
+          title: 'RMSNorm（純均方根超球面投影）',
+          math: '$$J_{\\text{RMS}}(x) = \\frac{1}{\\text{RMS}(x)}\\left(I - \\frac{1}{d} y y^\\top\\right), \\quad y = \\frac{x}{\\text{RMS}(x)}$$',
+          desc: '<strong>重縮放不變性與單遍 Triton 融合：</strong>完整保留徑向正交投影（$y^\\top J_{\\text{RMS}} = \\mathbf{0}$）與反比尺度縮放，僅放寬均值方向分量；省去均值計算使運行加速 <strong>7%–64%</strong>，成為現代 LLM 主流標準。'
+        }
+      };
+
+      const renderNormPanel = (key) => {
+        const s = normSpecs[key];
+        const el = document.getElementById('normDetailPanel');
+        el.innerHTML = `<div class="font-bold text-stone-900">${s.title}</div><div>${s.math}</div><div>${s.desc}</div>`;
+        if (typeof renderMathInElement === 'function') {
+          renderMathInElement(el, { delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }], throwOnError: false });
+        }
+      };
+      document.getElementById('normSelectBtns').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-norm]');
+        if (!btn) return;
+        document.querySelectorAll('#normSelectBtns button').forEach(b => {
+          b.className = b === btn
+            ? 'tab-active text-xs py-2 px-2 rounded-lg border font-semibold transition'
+            : 'tab-inactive text-xs py-2 px-2 rounded-lg border font-semibold transition';
+        });
+        renderNormPanel(btn.dataset.norm);
+      });
+      renderNormPanel('rms');
+
+      const topoSpecs = {
+        post: {
+          formula: '$$x^{(l+1)} = \\text{LN}\\!\\left(x^{(l)} + \\mathcal{F}_l(x^{(l)})\\right)$$',
+          grad: '殘差主路每層皆穿過 LN，頂層梯度大（與 $L$ 無關）且向底層逐層遞減；單步整體模型更新量隨深度線性累積 $O(L)$。',
+          tradeoff: '<strong>極度依賴 Warmup：</strong>無 Warmup 時初期更新爆炸導致激活範數劇增，反觸發 $J_{\\text{LN}} \\propto 1/\\|x\\|_2$ 萎縮而發散；收斂後深層表達力較強。'
+        },
+        pre: {
+          formula: '$$x^{(l+1)} = x^{(l)} + \\mathcal{F}_l\\!\\left(\\text{LN}(x^{(l)})\\right)$$',
+          grad: '左側殘差主路構成無阻礙恆等高速公路（Identity Highway），Final LN 將全網初始化梯度統一縮放 $O(1/\\sqrt{L})$ 且跨層均勻。',
+          tradeoff: '<strong>可無 Warmup 穩定訓練，但面臨「深度詛咒」：</strong>Sun 等人（NeurIPS 2025）指出深層主流變異數次指數膨脹，使深層退化為近似恆等映射。'
+        },
+        deep: {
+          formula: '$$x^{(l+1)} = \\text{LN}\\!\\left(\\alpha x^{(l)} + \\mathcal{F}_l(x^{(l)}; \\beta W)\\right)$$',
+          grad: '放大殘差主路 $\\alpha = (2L)^{1/4}$ 並縮小子層初始化 $\\beta = (8L)^{-1/4}$，將單步模型更新量嚴格約束為與深度無關之常數階 $\\Theta(\\eta)$。',
+          tradeoff: '<strong>兼具 Post-LN 表達力與千層穩定性：</strong>Wang 等人（DeepNet）成功將無 Warmup 失穩的 Post-LN 架構擴展至 1,000 層多語言模型。'
+        },
+        lns: {
+          formula: '$$x^{(l+1)} = x^{(l)} + \\mathcal{F}_l\\!\\left(\\frac{1}{\\sqrt{\\ell}}\\text{LN}(x^{(l)})\\right)$$',
+          grad: '保留 Pre-Norm 恆等梯度高速公路，同時隨層深索引 $\\ell$ 以 $1/\\sqrt{\\ell}$ 抑制分支進入尺度，將主流變異數成長壓制至至多二次方。',
+          tradeoff: '<strong>零新增超參數與參數量：</strong>重新釋放深層非對角 Jacobian 活性，在 130M–7B 規模預訓練與微調上全面優於標準 Pre-LN。'
+        }
+      };
+
+      const renderTopoCard = (key) => {
+        const t = topoSpecs[key];
+        const el = document.getElementById('topoDisplayCard');
+        el.innerHTML = `
+          <div class="space-y-1.5">
+            <div class="text-xs font-bold text-teal-800 uppercase">前向結構方程式</div>
+            <div class="text-xs bg-white p-2.5 rounded-lg border border-stone-200">${t.formula}</div>
+          </div>
+          <div class="space-y-1.5">
+            <div class="text-xs font-bold text-stone-800 uppercase">反向梯度傳遞行為</div>
+            <p class="text-xs text-stone-600 leading-relaxed">${t.grad}</p>
+          </div>
+          <div class="space-y-1.5">
+            <div class="text-xs font-bold text-amber-800 uppercase">穩定性與工程權衡</div>
+            <p class="text-xs text-stone-600 leading-relaxed">${t.tradeoff}</p>
+          </div>
+        `;
+        if (typeof renderMathInElement === 'function') {
+          renderMathInElement(el, { delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }], throwOnError: false });
+        }
+      };
+      document.getElementById('topoBtns').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-topo]');
+        if (!btn) return;
+        document.querySelectorAll('#topoBtns button').forEach(b => {
+          b.className = b === btn
+            ? 'tab-active text-xs px-3 py-1.5 rounded-lg border font-medium transition'
+            : 'tab-inactive text-xs px-3 py-1.5 rounded-lg border font-medium transition';
+        });
+        renderTopoCard(btn.dataset.topo);
+      });
+      renderTopoCard('lns');
+
+      const optSpecs = {
+        adamw: {
+          title: 'AdamW vs. Adam + L2：解耦權重衰減的本質差異',
+          eq: '$$\\Delta \\theta_{t,i}^{\\text{Adam+}L_2} \\approx -\\frac{\\eta_t \\lambda}{\\sqrt{\\hat{v}_{t,i}} + \\epsilon} \\theta_{t-1,i} \\quad \\text{vs.} \\quad \\theta_t = (1 - \\eta_t \\lambda)\\theta_{t-1} - \\eta_t \\frac{\\hat{m}_t}{\\sqrt{\\hat{v}_t} + \\epsilon}$$',
+          body: '在自適應梯度法中直接加入 $L_2$ 懲罰會導致：(1) <strong>正則化強度反轉</strong>（歷史梯度大的權重所受衰減反而更小）；(2) <strong>二階統計污染</strong>（$\\lambda\\theta$ 混入 $v_t$）；(3) <strong>超參數強耦合</strong>。AdamW 將權重衰減抽離，對所有正規化層後的權重維持均勻相對衰減率 $\\eta_t\\lambda$，防止權重範數漂移壓低有效學習率。狀態緩衝區：2 份（$m_t, v_t$）。'
+        },
+        muon: {
+          title: 'Muon / D-Muon（Jordan et al., 2024; Moonshot AI, 2025）',
+          eq: '$$M_t = \\mu M_{t-1} + g_t, \\quad O_t = \\text{Newton-Schulz}_5(M_t), \\quad W_t = W_{t-1} - \\eta_t\\!\\left(0.2\\cdot O_t\\sqrt{\\max(A,B)} + \\lambda W_{t-1}\\right)$$',
+          body: '超越逐元素對角預處理，針對 2D 隱藏權重矩陣在<strong>譜範數（Spectral Norm）</strong>下執行最速下降（1D／Head 仍用 AdamW）。透過 5 步 `bf16` 五次 Newton-Schulz 迭代近似 $U V^\\top$，配合解耦衰減與 $0.2\\sqrt{\\max(A,B)}$ 跨形狀 RMS 對齊，可複用 AdamW 超參。僅需單一動量緩衝區（<strong>省 50% 優化器狀態顯存</strong>），計算最優預訓練僅需 AdamW 約 <strong>52% FLOPs</strong>（Semenov 等人獨立基準顯示在 1B–2B tokens 顯著領先，16.8B 長週期下 AdamW 逐步縮小差距）。'
+        },
+        lion: {
+          title: 'Lion（EvoLved Sign Momentum, Chen et al., NeurIPS 2023）',
+          eq: '$$c_t = \\beta_1 m_{t-1} + (1-\\beta_1) g_t, \\quad \\theta_t = \\theta_{t-1} - \\eta_t\\!\\left(\\text{sign}(c_t) + \\lambda \\theta_{t-1}\\right), \\quad m_t = \\beta_2 m_{t-1} + (1-\\beta_2) g_t$$',
+          body: '透過符號演化搜尋發現的單緩衝區最佳化器（預設 $\\beta_1=0.9, \\beta_2=0.99$），對雙係數插值動量取逐元素 $\\text{sign}(\\cdot)$ 產生均勻 $L_\\infty$ 步長，移除 $v_t$ 使優化器狀態顯存減半。<strong>適用邊界：</strong>高度依賴大 Batch Size 與較長 Warmup，學習率須設為 AdamW 的約 1/5–1/10；在強資料增強或小批次預訓練下表現劣於 AdamW。'
+        },
+        sophia: {
+          title: 'Sophia（Second-order Clipped Stochastic Optimization, Liu et al., ICLR 2024）',
+          eq: '$$\\theta_t = (1 - \\eta_t \\lambda)\\theta_{t-1} - \\eta_t \\cdot \\text{clip}\\!\\left(\\frac{m_t}{\\max\\{\\gamma h_t, \\epsilon\\}}, \\, 1\\right), \\quad h_t \\text{ 每 } k=10 \\text{ 步更新}$$',
+          body: '透過 Hutchinson 估計器（Sophia-H）或 Gauss-Newton-Bartlett 偽標籤估計器（Sophia-G）低頻率追蹤對角 Hessian，並以逐座標裁切防範非凸負曲率發散（每步額外算力僅 ~5%，顯存同 AdamW）。<strong>適用邊界：</strong>Semenov 等人（2025）獨立基準指出其曲率閾值 $\\gamma$ 極敏感，在標準小批次與超過 Chinchilla 週期的長訓下易發生發散。'
+        },
+        sgdm: {
+          title: 'SGD + Momentum 與 RMSProp 經典動力學',
+          eq: '$$\\text{SGD+M: } v_t = \\mu v_{t-1} + g_t, \\; \\theta_t = \\theta_{t-1} - \\eta_t v_t \\quad | \\quad \\text{RMSProp: } \\theta_t = \\theta_{t-1} - \\frac{\\eta_t}{\\sqrt{v_t}+\\epsilon} g_t$$',
+          body: 'SGD+M（$\\mu=0.9$）在一致低曲率方向放大 $10\\times$ 步長並於視覺任務偏好平坦極小值（泛化落差窄），但因純量學習率無法適應深層區塊異質 Hessian 曲率，在 Transformer／深層病態曲率下收斂遠遜於自適應與譜方法；RMSProp 具備對角曲率縮放但缺乏一階平滑動量，訓練曲線雜訊較高。'
+        }
+      };
+
+      const renderOptBox = (key) => {
+        const o = optSpecs[key];
+        const el = document.getElementById('optDetailContainer');
+        el.innerHTML = `
+          <div class="font-bold text-sm text-stone-900 mb-2">${o.title}</div>
+          <div class="bg-white p-3 rounded-lg border border-stone-200 text-xs mb-2.5">${o.eq}</div>
+          <p class="text-xs sm:text-sm text-stone-600 leading-relaxed">${o.body}</p>
+        `;
+        if (typeof renderMathInElement === 'function') {
+          renderMathInElement(el, { delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }], throwOnError: false });
+        }
+      };
+      document.getElementById('optTabBtns').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-opt]');
+        if (!btn) return;
+        document.querySelectorAll('#optTabBtns button').forEach(b => {
+          b.className = b === btn
+            ? 'tab-active text-xs px-3 py-1.5 rounded-lg border font-semibold transition'
+            : 'tab-inactive text-xs px-3 py-1.5 rounded-lg border font-semibold transition';
+        });
+        renderOptBox(btn.dataset.opt);
+      });
+      renderOptBox('adamw');
+
+      const svIndices = Array.from({ length: 16 }, (_, i) => `SV #${i * 8 + 1}`);
+      const baseSVs = Array.from({ length: 16 }, (_, i) => {
+        const frac = i / 15;
+        return 10.0 * Math.pow(0.001, frac);
+      });
+      const frobNorm = Math.sqrt(baseSVs.reduce((acc, s) => acc + s * s, 0) * 8);
+      const nsPoly = (s) => 3.4445 * s - 4.7750 * Math.pow(s, 3) + 2.0315 * Math.pow(s, 5);
+
+      const getNSSingularValues = (steps) => {
+        let arr = baseSVs.map(s => s / frobNorm);
+        for (let k = 0; k < steps; k++) {
+          arr = arr.map(nsPoly);
+        }
+        return arr.map(v => Number(v.toFixed(4)));
+      };
+
+      let nsChart = null;
+      const updateNSChart = (steps) => {
+        const vals = getNSSingularValues(steps);
+        const ctx = document.getElementById('nsSpectrumChart').getContext('2d');
+        if (nsChart) {
+          nsChart.data.datasets[0].label = `Newton-Schulz 迭代 k=${steps} 奇異值光譜`;
+          nsChart.data.datasets[0].data = vals;
+          nsChart.update();
+        } else {
+          nsChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+              labels: svIndices,
+              datasets: [{
+                label: `Newton-Schulz 迭代 k=${steps} 奇異值光譜`,
+                data: vals,
+                backgroundColor: '#0f766e',
+                borderRadius: 4
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: { position: 'top', labels: { font: { size: 11 } } },
+                tooltip: commonTooltip
+              },
+              scales: {
+                x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+                y: {
+                  min: 0,
+                  max: 1.35,
+                  title: { display: true, text: '奇異值大小 σ_i', font: { size: 11 } },
+                  grid: { color: '#e7e5e4' },
+                  ticks: { font: { size: 11 } }
+                }
+              }
+            }
+          });
+        }
+      };
+
+      document.getElementById('nsStepBtns').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-step]');
+        if (!btn) return;
+        document.querySelectorAll('#nsStepBtns button').forEach(b => {
+          b.className = b === btn
+            ? 'tab-active text-xs px-2.5 py-1 rounded border font-semibold'
+            : 'tab-inactive text-xs px-2.5 py-1 rounded border font-semibold';
+        });
+        updateNSChart(parseInt(btn.dataset.step, 10));
+      });
+      updateNSChart(5);
+
+      let vramChart = null;
+      const updateVRAMChart = (billionParams) => {
+        const factor = (billionParams * 1e9) / (1024 ** 3);
+        const wAndGrad = Number((4 * factor).toFixed(1));
+        const masterW = Number((4 * factor).toFixed(1));
+        const optAdamW = Number((8 * factor).toFixed(1));
+        const optMuon = Number((4 * factor).toFixed(1));
+        const opt8Bit = Number((2 * factor).toFixed(1));
+
+        const totAdamW = (wAndGrad + masterW + optAdamW).toFixed(1);
+        const totMuon = (wAndGrad + masterW + optMuon).toFixed(1);
+        const tot8Bit = (wAndGrad + masterW + opt8Bit).toFixed(1);
+
+        document.getElementById('vramInsightText').innerHTML =
+          `<strong>${billionParams}B 模型靜態顯存會計：</strong>AdamW/Sophia 需 <strong>${totAdamW} GiB</strong>（16 B/p），其中 75% 為優化器狀態與主權重；改用單緩衝區 Muon/Lion 降至 <strong>${totMuon} GiB</strong>（12 B/p，淨省 ${(totAdamW - totMuon).toFixed(1)} GiB）；8-bit AdamW 則為 <strong>${tot8Bit} GiB</strong>（10 B/p）。${billionParams >= 70 ? '<span class="text-rose-700 font-semibold">已遠超單節點 8×80GB (640 GiB) 容量，必須搭配 ZeRO 分片！</span>' : ''}`;
+
+        const datasets = [
+          {
+            label: 'BF16 權重 + 梯度 (4 B/p)',
+            data: [wAndGrad, wAndGrad, wAndGrad],
+            backgroundColor: '#78716c'
+          },
+          {
+            label: 'FP32 主權重 Master Weights (4 B/p)',
+            data: [masterW, masterW, masterW],
+            backgroundColor: '#d97706'
+          },
+          {
+            label: '優化器狀態緩衝區 (8 / 4 / 2 B/p)',
+            data: [optAdamW, optMuon, opt8Bit],
+            backgroundColor: '#0f766e'
+          }
+        ];
+
+        const ctx = document.getElementById('vramWallChart').getContext('2d');
+        if (vramChart) {
+          vramChart.data.datasets = datasets;
+          vramChart.update();
+        } else {
+          vramChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+              labels: ['AdamW / Sophia (16 B/p)', 'Muon / Lion / SGD+M (12 B/p)', '8-bit AdamW (10 B/p)'].map(l => wrapLabel(l, 16)),
+              datasets
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
+                tooltip: commonTooltip
+              },
+              scales: {
+                x: { stacked: true, grid: { display: false }, ticks: { font: { size: 11 } } },
+                y: {
+                  stacked: true,
+                  title: { display: true, text: '靜態顯存佔用 (GiB)', font: { size: 11 } },
+                  grid: { color: '#e7e5e4' },
+                  ticks: { font: { size: 11 } }
+                }
+              }
+            }
+          });
+        }
+      };
+
+      document.getElementById('modelSizeBtns').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-size]');
+        if (!btn) return;
+        document.querySelectorAll('#modelSizeBtns button').forEach(b => {
+          b.className = b === btn
+            ? 'tab-active text-xs px-2.5 py-1 rounded border font-semibold'
+            : 'tab-inactive text-xs px-2.5 py-1 rounded border font-semibold';
+        });
+        updateVRAMChart(parseInt(btn.dataset.size, 10));
+      });
+      updateVRAMChart(70);
+
+      const expMatrix = [
+        { g: 'A', id: 'A1', init: 'Xavier', act: 'ReLU', norm: '無正規化、無殘差', opt: 'AdamW (η=1e-3)', expect: '嚴重前向衰減（Var ~ 1e-8）與梯度消失，Loss 停滯於隨機水準（~2.30）' },
+        { g: 'A', id: 'A2', init: 'Kaiming', act: 'ReLU', norm: '無正規化、無殘差', opt: 'AdamW (η=1e-3)', expect: '變異數恢復至 O(1)，但深層 Dead Neuron >30% 且 Cosine 逼近 0.96，收斂遲緩' },
+        { g: 'A', id: 'A3', init: 'Orthogonal (√2)', act: 'ReLU', norm: '無正規化、無殘差', opt: 'AdamW (η=1e-3)', expect: '正交初始化提升初始有效秩，但仍無法消除 ReLU 門控引發的光譜展寬' },
+        { g: 'A', id: 'A4', init: 'Kaiming', act: 'GELU', norm: '無正規化、無殘差', opt: 'AdamW (η=1e-3)', expect: 'Dead Neuron 驟降至 <2%，但因未匹配 1.534 增益，深層變異數呈現中度衰減' },
+        { g: 'A', id: 'A5', init: 'Kaiming', act: 'SiLU', norm: '無正規化、無殘差', opt: 'AdamW (η=1e-3)', expect: '驗證無正規化下 SiLU 因二階動差最小（0.356），套用 √2 增益將引發嚴峻訊號衰減' },
+        { g: 'B', id: 'B1', init: 'Kaiming', act: 'ReLU', norm: 'BatchNorm（無殘差）', opt: 'AdamW (η=1e-3)', expect: '驗證 BN 消除秩崩塌並大幅平滑地形，對照其與殘差架構的收斂差距' },
+        { g: 'B', id: 'B2', init: 'Kaiming', act: 'GELU', norm: 'Post-LN ＋ 殘差', opt: 'AdamW (η=3e-3, 無 Warmup)', expect: '觸發 Post-LN 頂層梯度過大與初期模型更新爆炸，展現震盪或發散現象' },
+        { g: 'B', id: 'B3', init: 'Kaiming', act: 'GELU', norm: 'Pre-LN ＋ 殘差', opt: 'AdamW (η=3e-3, 無 Warmup)', expect: '驗證 Pre-LN 即使無 Warmup 仍跨層梯度均勻且穩定收斂' },
+        { g: 'B', id: 'B4', init: 'Kaiming', act: 'GELU', norm: 'Pre-RMSNorm ＋ 殘差', opt: 'AdamW (η=3e-3, 無 Warmup)', expect: '驗證 RMSNorm 達與 Pre-LN 同等驗證精度，同時展現更低單步延遲' },
+        { g: 'B', id: 'B5', init: 'Kaiming', act: 'GELU', norm: 'Pre-RMSNorm + LNS (1/√ℓ)', opt: 'AdamW (η=3e-3, 無 Warmup)', expect: '驗證 LayerNorm Scaling 壓抑深層殘差主流變異數膨脹並增強深層梯度活躍度' },
+        { g: 'C', id: 'C1', init: 'Kaiming', act: 'GELU', norm: '固定採 B4 架構', opt: 'SGD + Momentum (μ=0.9, η=0.05, λ=5e-4)', expect: '搭配 5% Warmup + Cosine Decay；驗證 Train 較慢但 Generalization Gap 較窄' },
+        { g: 'C', id: 'C2', init: 'Kaiming', act: 'GELU', norm: '固定採 B4 架構', opt: 'RMSProp (α=0.99, η=1e-3)', expect: '對照無一階動量平滑之自適應方法，預期收斂曲線雜訊高於 AdamW' },
+        { g: 'C', id: 'C3', init: 'Kaiming', act: 'GELU', norm: '固定採 B4 架構', opt: 'Adam + L2 (η=1e-3, λ=0.05)', expect: '凸顯耦合 L2 衰減在自適應梯度下失效，預期驗證集過擬合顯著重於 C4' },
+        { g: 'C', id: 'C4', init: 'Kaiming', act: 'GELU', norm: '固定採 B4 架構', opt: 'AdamW (β1=0.9, β2=0.95, η=1e-3, λ=0.05)', expect: 'LLM 預設穩定基準；對比 C3 呈現顯著更低的 Val Loss 與泛化落差' },
+        { g: 'C', id: 'C5', init: 'Kaiming', act: 'GELU', norm: '固定採 B4 架構', opt: 'Lion (β1=0.9, β2=0.99, η=2e-4, λ=0.25)', expect: '採用低學習率補償符號更新範數，驗證在 Batch 256 下的表現與 50% 優化器狀態減省' },
+        { g: 'C', id: 'C6', init: 'Kaiming', act: 'GELU', norm: '固定採 B4 架構', opt: 'Muon (5步 NS + 0.2√max(A,B) + λ=0.05)', expect: '驗證譜正交化對深層隱藏矩陣的加速收斂效果與極低額外步時開銷' }
+      ];
+
+      const renderExpTable = (group) => {
+        const filtered = group === 'ALL' ? expMatrix : expMatrix.filter(r => r.g === group);
+        const tbody = document.getElementById('expMatrixBody');
+        tbody.innerHTML = filtered.map(r => {
+          const badgeColor = r.g === 'A' ? 'bg-rose-50 text-rose-700 border-rose-200' : (r.g === 'B' ? 'bg-teal-50 text-teal-700 border-teal-200' : 'bg-amber-50 text-amber-800 border-amber-200');
+          return `
+            <tr class="hover:bg-stone-50/80 transition">
+              <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded border font-bold ${badgeColor}">${r.id}</span></td>
+              <td class="py-2.5 px-3 font-medium text-stone-800">${r.init}</td>
+              <td class="py-2.5 px-3">${r.act}</td>
+              <td class="py-2.5 px-3">${r.norm}</td>
+              <td class="py-2.5 px-3 font-mono text-[11px] text-stone-700">${r.opt}</td>
+              <td class="py-2.5 px-3 text-stone-600 leading-relaxed">${r.expect}</td>
+            </tr>
+          `;
+        }).join('');
+      };
+
+      document.getElementById('expFilterBtns').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-group]');
+        if (!btn) return;
+        document.querySelectorAll('#expFilterBtns button').forEach(b => {
+          b.className = b === btn
+            ? 'tab-active text-xs px-3 py-1.5 rounded-lg border font-medium transition'
+            : 'tab-inactive text-xs px-3 py-1.5 rounded-lg border font-medium transition';
+        });
+        renderExpTable(btn.dataset.group);
+      });
+      renderExpTable('ALL');
+
+      const layerLabels = Array.from({ length: 24 }, (_, i) => `L${i + 1}`);
+      const epochLabels = Array.from({ length: 15 }, (_, i) => `Ep ${i + 1}`);
+
+      const diagSpecs = {
+        gradNorm: {
+          type: 'line',
+          labels: layerLabels,
+          datasets: [
+            { label: 'A1: Xavier+ReLU (底層指數消失)', data: layerLabels.map((_, l) => -8.2 + l * 0.31), borderColor: '#be123c', borderWidth: 2, pointRadius: 0 },
+            { label: 'B2: Post-LN 無 Warmup (頂層陡升失衡)', data: layerLabels.map((_, l) => -2.4 + Math.pow(l / 23, 2) * 2.6), borderColor: '#d97706', borderWidth: 2, pointRadius: 0 },
+            { label: 'B4: Pre-RMSNorm (跨層平坦高原)', data: layerLabels.map((_, l) => -1.35 + Math.sin(l * 0.3) * 0.08), borderColor: '#0f766e', borderWidth: 2.5, pointRadius: 0 }
+          ],
+          yTitle: 'log10 ||∇W^(l) L||_2',
+          insight: '<strong>診斷圖 1 預期物理訊號：</strong><code>A1 (Xavier+ReLU)</code> 梯度向底層呈直線指數衰減至 $10^{-8}$；<code>B2 (Post-LN)</code> 呈現頂層陡峭、底層受壓縮的斜坡；<code>B4 (Pre-RMSNorm)</code> 則維持跨 24 層平坦高原。'
+        },
+        actVar: {
+          type: 'line',
+          labels: layerLabels,
+          datasets: [
+            { label: 'B3/B4: 標準 Pre-RMSNorm (深層主流變異數膨脹)', data: layerLabels.map((_, l) => Math.log10(1 + 0.65 * (l + 1) + 0.04 * Math.pow(l + 1, 2))), borderColor: '#d97706', borderWidth: 2.2, pointRadius: 0 },
+            { label: 'B5: Pre-RMSNorm + LNS (1/√ℓ 壓制膨脹)', data: layerLabels.map((_, l) => Math.log10(1 + 0.28 * Math.log(l + 2))), borderColor: '#0f766e', borderWidth: 2.5, pointRadius: 0 },
+            { label: 'A5: Kaiming+SiLU 無正規化 (指數衰減)', data: layerLabels.map((_, l) => -0.25 * (l + 1)), borderColor: '#be123c', borderWidth: 2, pointRadius: 0 }
+          ],
+          yTitle: 'log10 Var(h^(l))',
+          insight: '<strong>診斷圖 2 預期物理訊號：</strong>直觀呈現 Sun 等人（NeurIPS 2025）揭示的「深度詛咒」——標準 Pre-RMSNorm 殘差主流變異數隨深度持續膨脹，而加入 <code>LNS (1/√ℓ)</code> 後成功將其壓平至對數緩增區間。'
+        },
+        rankCollapse: {
+          type: 'line',
+          labels: layerLabels,
+          datasets: [
+            { label: 'A2: Kaiming+ReLU 無正規化 (秩崩塌)', data: layerLabels.map((_, l) => 56 * Math.exp(-0.14 * l) + 2.1), borderColor: '#be123c', borderWidth: 2.2, pointRadius: 0 },
+            { label: 'B4: Pre-RMSNorm + GELU (維持高秩流形)', data: layerLabels.map((_, l) => 61 - 0.12 * l), borderColor: '#0f766e', borderWidth: 2.5, pointRadius: 0 }
+          ],
+          yTitle: '表徵有效秩 Effective Rank',
+          insight: '<strong>診斷圖 3 預期物理訊號：</strong><code>A2</code> 的有效秩在前 12 層內即由 56 急墜至 10 以下並最終塌縮至 ~2.1；<code>B4</code> 憑藉 RMSNorm 超球面投影與殘差連接，在 24 層末端仍保有 >58 的高維表徵自由度。'
+        },
+        optLoss: {
+          type: 'line',
+          labels: epochLabels,
+          datasets: [
+            { label: 'C1: SGD+M (收斂較慢但後期穩健)', data: [2.15, 1.92, 1.76, 1.64, 1.55, 1.48, 1.43, 1.39, 1.36, 1.33, 1.31, 1.29, 1.28, 1.27, 1.26], borderColor: '#78716c', borderWidth: 2, pointRadius: 2 },
+            { label: 'C3: Adam + L2 (後期驗證集過擬合抬升)', data: [1.98, 1.70, 1.54, 1.44, 1.38, 1.34, 1.32, 1.33, 1.35, 1.38, 1.41, 1.44, 1.47, 1.50, 1.52], borderColor: '#be123c', borderWidth: 2, borderDash: [4, 3], pointRadius: 2 },
+            { label: 'C4: AdamW (β2=0.95 穩健基準)', data: [1.96, 1.66, 1.49, 1.38, 1.31, 1.26, 1.22, 1.19, 1.17, 1.15, 1.14, 1.13, 1.12, 1.12, 1.11], borderColor: '#d97706', borderWidth: 2.2, pointRadius: 2 },
+            { label: 'C6: Muon (譜正交化最快收斂)', data: [1.88, 1.56, 1.39, 1.29, 1.22, 1.17, 1.13, 1.10, 1.08, 1.06, 1.05, 1.04, 1.03, 1.03, 1.02], borderColor: '#0f766e', borderWidth: 2.5, pointRadius: 2 }
+          ],
+          yTitle: '驗證集交叉熵損失 Val Loss',
+          insight: '<strong>診斷圖 4 預期物理訊號：</strong><code>C3 (Adam+L2)</code> 在第 7 Epoch 後因自適應正則化失效出現明顯驗證集過擬合反彈；<code>C4 (AdamW)</code> 持續穩定下降；<code>C6 (Muon)</code> 則展現最陡峭的早期損失下降斜率。'
+        },
+        sysCost: {
+          type: 'bar',
+          labels: ['B3 Pre-LN (AdamW)', 'B4 Pre-RMS (AdamW)', 'C5 Pre-RMS (Lion)', 'C6 Pre-RMS (Muon)'].map(l => wrapLabel(l, 14)),
+          datasets: [
+            { label: '單步壁鐘延遲 T4 預估 (ms)', data: [9.4, 8.8, 8.6, 9.0], backgroundColor: '#d97706', borderRadius: 5 },
+            { label: '優化器狀態顯存佔用 (MB)', data: [58.3, 58.3, 29.1, 29.2], backgroundColor: '#0f766e', borderRadius: 5 }
+          ],
+          yTitle: '數值 (ms / MB)',
+          insight: '<strong>診斷圖 5 預期物理訊號：</strong><code>Pre-RMSNorm</code> 較 <code>Pre-LN</code> 縮短單步延遲；<code>Lion</code> 與 <code>Muon</code> 均將優化器狀態顯存精確砍半（58.3 MB → ~29.1 MB），且 Muon 的 5 步 Newton-Schulz 僅增加約 0.2 ms（~2.3%）步時開銷。'
+        }
+      };
+
+      let diagChart = null;
+      const updateDiagChart = (key) => {
+        const s = diagSpecs[key];
+        document.getElementById('diagInsightBox').innerHTML = s.insight;
+        const ctx = document.getElementById('diagPreviewChart').getContext('2d');
+        if (diagChart) {
+          diagChart.destroy();
+        }
+        diagChart = new Chart(ctx, {
+          type: s.type,
+          data: { labels: s.labels, datasets: s.datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
+              tooltip: commonTooltip
+            },
+            scales: {
+              x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+              y: {
+                title: { display: true, text: s.yTitle, font: { size: 11 } },
+                grid: { color: '#e7e5e4' },
+                ticks: { font: { size: 11 } }
+              }
+            }
+          }
+        });
+      };
+
+      document.getElementById('diagChartBtns').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-diag]');
+        if (!btn) return;
+        document.querySelectorAll('#diagChartBtns button').forEach(b => {
+          b.className = b === btn
+            ? 'tab-active text-xs px-2.5 py-1.5 rounded-lg border font-medium transition'
+            : 'tab-inactive text-xs px-2.5 py-1.5 rounded-lg border font-medium transition';
+        });
+        updateDiagChart(btn.dataset.diag);
+      });
+      updateDiagChart('gradNorm');
+    });
+  </script>
+</body>
+</html>
