@@ -1,0 +1,26 @@
+======================================================================
+[Lab 01 量化複盤摘要] T1-1 Deep MLP Gradient Flow & Optimizers
+GPU: Tesla T4 (14.56 GB) | PyTorch: 2.14.1+cu130 | Git: unknown_co
+======================================================================
+
+1. Group 1 (初始化 / 激活 / Pre-Norm vs Post-Norm 殘差加映):
+  - G1_Sigmoid_BadInit    : ValAcc=10.00%, ValLoss=2.3026, rho(L1/L16)=0.00e+00, Dead(L16)= 0.0%
+  - G1_Sigmoid_Xavier     : ValAcc=10.00%, ValLoss=2.3049, rho(L1/L16)=4.96e-10, Dead(L16)= 0.0%
+  - G1_ReLU_Xavier        : ValAcc=79.93%, ValLoss=0.7025, rho(L1/L16)=1.41e+00, Dead(L16)=43.6%
+  - G1_ReLU_Kaiming       : ValAcc=84.34%, ValLoss=0.4484, rho(L1/L16)=7.87e-01, Dead(L16)=43.6%
+  - G1B_PostLN_Res_NoWU   : ValAcc=65.32%, ValLoss=0.9535, rho(L1/L16)=2.63e+00, Dead(L16)=55.7%
+  - G1B_PreLN_Res_NoWU    : ValAcc=85.84%, ValLoss=0.3861, rho(L1/L16)=3.88e+00, Dead(L16)= 0.2%
+
+2. Group 2 (正規化 x Batch Size 敏感度: BS=128 vs BS=4):
+  - NONE    : BS=128 ValAcc=85.46% | BS=4 ValAcc=51.77% (Delta=-33.69%)
+  - BN      : BS=128 ValAcc=86.97% | BS=4 ValAcc=12.37% (Delta=-74.60%)
+  - LN      : BS=128 ValAcc=85.32% | BS=4 ValAcc=10.00% (Delta=-75.32%)
+  - RMSNORM : BS=128 ValAcc=86.19% | BS=4 ValAcc=19.07% (Delta=-67.12%)
+
+3. Group 3 (最佳化器動力學, Pre-RMSNorm+Res, wd=0.05):
+  - G3_SGD_Momentum : ValAcc=80.72%, ValLoss=0.5637, GenGap=+0.1906, ||W||_2=0.00, Step@85%=None
+  - G3_Adam_L2      : ValAcc=81.16%, ValLoss=0.5293, GenGap=+0.1688, ||W||_2=0.42, Step@85%=None
+  - G3_AdamW        : ValAcc=88.28%, ValLoss=0.3562, GenGap=+0.1806, ||W||_2=85.57, Step@85%=450
+
+輸出目錄已完備四件套：/content/drive/MyDrive/ai-research-lab/01_dl_core/lab01_outputs
+======================================================================

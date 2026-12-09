@@ -17,7 +17,7 @@
   - Deep Research：已完成並同步（01\_dl\_core/\[DR\]\_20261209\_MLP\_Gradient\_Flow\_Optimizers.md，含本地 .html 與 Drive 原生 Google Docs）  
   - 相關論文：已完成下載與 MinerU 4.x OCR 轉檔（7 篇，位於 01\_papers\_markdown/）：T1-1\_2010\_Xavier\_Init.md、T1-1\_2015\_Kaiming\_Init.md、T1-1\_2015\_BatchNorm.md、T1-1\_2016\_LayerNorm.md、T1-1\_2019\_RMSNorm.md、T1-1\_2014\_Adam.md、T1-1\_2017\_AdamW.md  
   - Colab Lab：已完成並產出四件套（`01_dl_core/lab01_mlp_gradient_flow.ipynb`、`01_dl_core/[Lab]_01_MLP_Gradient_Flow.md`，圖表與指標存於 `MyDrive/ai-research-lab/01_dl_core/lab01_outputs/`）  
-  - 核心結論：實證 16 層 Sigmoid 徹底梯度消失（10%）；Kaiming 較 Xavier 於 ReLU 提升 +4.41%（84.34%）；無 Warmup 下 Pre-LN 大勝 Post-LN +20.52%（85.84% vs 65.32%）；標準批次下 BN 最高（86.97%）、RMSNorm 略勝 LN（86.19% vs 85.32%）；高 `wd=0.05` 下 Adam+L2 與 SGD+M 將殘差塊權重抽乾歸零（退化至 ~81%），唯有 AdamW 解耦衰減保持 16 層活性並達全場最高 88.28%。
+  - 核心結論：實證 16 層 Sigmoid 徹底梯度消失（10%）；Kaiming 較 Xavier 於 ReLU 提升 \+4.41%（84.34%）；無 Warmup 下 Pre-LN 大勝 Post-LN \+20.52%（85.84% vs 65.32%）；標準批次下 BN 最高（86.97%）、RMSNorm 略勝 LN（86.19% vs 85.32%）；高 `wd=0.05` 下 Adam+L2 與 SGD+M 將殘差塊權重抽乾歸零（退化至 \~81%），唯有 AdamW 解耦衰減保持 16 層活性並達全場最高 88.28%。
 
 
 - [ ] **T1-2**：CNN、ResNet 特徵圖視覺化與 ViT 過渡  

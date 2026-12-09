@@ -1,0 +1,27 @@
+{
+  "lab_id": "T1-1_Lab01_MLP_Gradient_Flow",
+  "timestamp_utc": "2026-12-09T13:36:25.916321Z",
+  "git_commit_hash": "unknown_colab_standalone",
+  "seed": 42,
+  "environment": {
+    "python": "3.13.16",
+    "pytorch": "2.14.1+cu130",
+    "cuda_available": true,
+    "gpu_name": "Tesla T4",
+    "gpu_mem_gb": 14.56,
+    "in_colab": true
+  },
+  "dataset": "Fashion-MNIST (60k train / 10k val, flattened 784-dim, GPU-preloaded)",
+  "architecture": "16-layer Deep MLP (hidden_dim=256)",
+  "artifacts": [
+    "run_metadata.json",
+    "metrics_summary.json",
+    "metrics_summary.csv",
+    "fig1_grad_norm_profile.png",
+    "fig2_activation_dist.png",
+    "fig3_batch_size_sensitivity.png",
+    "fig4_optimizer_dynamics.png",
+    "fig5_update_to_data_heatmap.png",
+    "notebook_review_summary.txt"
+  ]
+}
