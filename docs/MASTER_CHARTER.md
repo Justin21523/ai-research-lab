@@ -1,6 +1,6 @@
 # AI Research Lab｜總憲章與最高工作原則（MASTER CHARTER）
 
-最後更新：2026-12-07
+最後更新：2026-12-09
 
 ## 1\. 最高執行原則：三層戰力優先順序（適用本次與未來所有專案）
 
@@ -36,11 +36,15 @@
 - **統一格式**：全專案以 `.md` 為單一真相來源（SSOT），本地 `git commit` 自動透過 `rclone` 1:1 同步至 `Google Drive/ai-research-lab/`，`git push` 同步至 Public GitHub。  
 - **雲端隔離資料夾**：`00_papers_inbox/`、`01_papers_markdown/`、`02_datasets/`、`03_checkpoints/` 留在 Google Drive 與本地備份，不上傳 Public GitHub。  
 - **命名規範**：`[Status]_主題.md`、`[DR]_YYYYMMDD_主題簡稱.md`、`[Paper]_YYYY_論文簡稱.md`、`[Lab]_編號_實驗名稱.md`。  
-- **推進波次**：第 1 波（`DL-Core T1-1` \+ `LLM-Engine T3-1`）→ 第 2 波（`LLM-Apps T4-1` \+ `DL-Frontier T2-1`）→ 第 3 波（啟用 `00_tools` Colab OCR 精讀論文與跨類橋接）→ 第 4 波（Gradio / Canvas 互動微應用）。
+- **推進波次**：第 1 波（`DL-Core T1-1` \+ `LLM-Engine T3-1`，並提前啟用 `00_tools` 論文下載與 Colab MinerU 4.x OCR 管線）→ 第 2 波（`LLM-Apps T4-1` \+ `DL-Frontier T2-1`）→ 第 3 波（深層文獻精讀與三大跨類橋接實證）→ 第 4 波（Gradio / Canvas 互動微應用）。  
+- **程式碼檔案職責邊界**：`.ipynb` 僅限 Google Colab 雲端 GPU 實驗與工具（模型訓練、顯存基準、MinerU 4.x OCR、Gradio Demo）；`.py` 與 `.sh` 僅限本地自動化與輕量運算（論文下載、雙向同步、前處理與 STATUS 維護）。  
+- **文獻取得雙軌制（Just-in-Time 按波次下載）**：95% Open Access 論文（arXiv / PMLR / OpenReview）由本地 `00_tools/fetch_papers.py` 批次下載至 `00_papers_inbox/`；5% 早期經典或付費期刊透過臺大圖書館訂購資料庫搭配 SSL VPN 取得；全數透過 Colab `00_tools/mineru_ocr_pipeline.ipynb` 轉為標準 Markdown 存於 `01_papers_markdown/` 後匯入對應子 Notebook。
 
 ## 5\. Google Drive 自動轉原生 Google Docs 同步策略（已設定為一次到位全自動）
 
 - **本地與 GitHub 維持 `.md`**：所有筆記、研究報告、`STATUS.md` 與文件在本地與 Public GitHub 一律使用 `.md`，確保 Git 版本控制、Linux 終端機腳本與 Coding Agent 正常運作。  
 - **Commit 自動轉檔**：本 Repo 已綁定 `post-commit` Hook（`rclone sync` 搭配 `--drive-import-formats md --drive-export-formats md --drive-allow-import-name-change`）。每次 `git commit` 會自動在背景將 `.md` 轉存／原地更新為 Google Drive 的**原生 Google Docs**。  
 - **Notebooks 匯入規範**：所有 Gemini Notebooks 一律從 Google Drive 匯入這些轉換後的原生 Google Docs，往後檔案更新時無需重新上傳。  
-- **交辦原則**：任何檔案修改（無論由人、Local Agent 或付費 Agent 執行）結束後，必須執行 `git commit && git push` 以確保本地、GitHub、Google Drive（Google Docs）三方同步。
+- **交辦原則**：任何檔案修改（無論由人、Local Agent 或付費 Agent 執行）結束後，必須執行 `git commit && git push` 以確保本地、GitHub、Google Drive（Google Docs）三方同步。  
+- **Deep Research 落盤原則**：每次 Deep Research 皆於 Google Drive 對應目錄產生原生 Google Docs，並同步下載對應 `.html` 檔留存於本地對應目錄。  
+- **雙向同步輔助工具與防覆蓋紀律**：統一透過本地 `00_tools/sync_lab.sh` 執行雙向同步（pull、push-all、push-assets、pull-assets）。若 Gemini 直接修改了 Google Drive 上的原生 Google Docs，本地端在進行下一次 git commit 前，必須先執行 `./00_tools/sync_lab.sh pull` 拉回更新，確認無誤後再執行 `./00_tools/sync_lab.sh push-all` 同步至 GitHub，避免本地 post-commit Hook 覆蓋雲端修改。
