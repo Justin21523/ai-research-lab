@@ -1,0 +1,10 @@
+Run_ID,Phase,GPU,Model,Dtype,Quant_Type,Attn_Impl,Grad_Ckpt,Micro_Batch,LoRA_r,Seq_Len,Weight_VRAM_GB,KV_Cache_MB_per_1k_tok,Peak_Alloc_GB,Peak_Reserved_GB,TTFT_ms,TPOT_ms,Decode_tok_s,Theory_VRAM_GB,VRAM_Delta_Pct,Step_Time_ms,Train_tok_s,Base_PPL,Quant_PPL,PPL_Delta_Pct,Logits_KL_Div,Max_Grad_Norm,NaN_Count,Status
+R1_Inf_Base,Inference,Tesla T4,Qwen/Qwen2.5-3B,FP16,None,sdpa,False,1,0,512,5.764,36.864,5.928,5.988,160.62,126.16,7.93,5.766,2.82,,,13.1847,,0.0,0.0,,0,OK
+R1_Inf_Base,Inference,Tesla T4,Qwen/Qwen2.5-3B,FP16,None,sdpa,False,1,0,1024,5.764,36.864,6.093,6.205,343.94,110.53,9.05,5.783,5.36,,,13.1847,,0.0,0.0,,0,OK
+R1_Inf_Base,Inference,Tesla T4,Qwen/Qwen2.5-3B,FP16,None,sdpa,False,1,0,2048,5.764,36.864,6.454,6.604,682.75,103.98,9.62,5.818,10.93,,,13.1847,,0.0,0.0,,0,OK
+R1_Inf_NF4,Inference,Tesla T4,Qwen/Qwen2.5-3B,FP16,NF4+DQ,sdpa,False,1,0,512,1.939,36.864,2.103,5.83,209.87,123.82,8.08,1.931,8.93,,,13.1847,14.4864,9.873,0.119731,,0,OK
+R1_Inf_NF4,Inference,Tesla T4,Qwen/Qwen2.5-3B,FP16,NF4+DQ,sdpa,False,1,0,1024,1.939,36.864,2.268,5.863,417.36,219.27,4.56,1.948,16.42,,,13.1847,14.4864,9.873,0.119731,,0,OK
+R1_Inf_NF4,Inference,Tesla T4,Qwen/Qwen2.5-3B,FP16,NF4+DQ,sdpa,False,1,0,2048,1.939,36.864,2.635,5.883,740.67,114.13,8.76,1.983,32.86,,,13.1847,14.4864,9.873,0.119731,,0,OK
+R4_QLoRA_T4_FP16_GCOn,Training,Tesla T4,Qwen/Qwen2.5-3B,FP16,NF4+DQ,sdpa,True,1,16,512,2.631,,4.246,6.061,,,,3.481,21.97,1003.68,510.12,13.1847,14.4864,9.873,0.119731,2.2227,0,OK
+R4_QLoRA_T4_FP16_GCOn,Training,Tesla T4,Qwen/Qwen2.5-3B,FP16,NF4+DQ,sdpa,True,1,16,1024,2.631,,5.26,6.062,,,,4.164,26.33,1780.27,575.19,13.1847,14.4864,9.873,0.119731,1.8594,0,OK
+R4_QLoRA_T4_FP16_GCOn,Training,Tesla T4,Qwen/Qwen2.5-3B,FP16,NF4+DQ,sdpa,True,1,16,2048,2.631,,7.291,8.383,,,,5.53,31.84,3661.6,559.32,13.1847,14.4864,9.873,0.119731,0.8237,0,OK

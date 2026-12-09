@@ -1,0 +1,18 @@
+=== T3-1 Lab 01 Benchmark Summary (2026-12-09T14:32:59.240555+00:00) ===
+GPU: Tesla T4 (14.56 GiB) | Mode: T4_LITE_R4 | Model: Qwen/Qwen2.5-3B | Git: 151b9cf
+
+[Stage A: Pure PyTorch GQA + RoPE Verification]
+  - RoPE Relative Invariance Error : 1.60e-13 (PASS)
+  - RoPE Interleaved vs HF Equiv   : 4.44e-16 (PASS)
+  - Qwen2.5-3B KV Cache @1k tokens : MHA=294.912 MB | GQA-2=36.864 MB (8.0x Compression PASS)
+
+[Stage B: Quantization Degradation on WikiText-2 Subset]
+  - Base (FP16) PPL : 13.1847
+  - NF4+DQ PPL          : 14.4864 (Delta: +9.873%)
+  - Logits KL-Divergence: 0.119731
+
+[Stage B: Training Peak VRAM & Throughput Table]
+               Run_ID  Seq_Len  Theory_VRAM_GB  Peak_Alloc_GB  Peak_Reserved_GB  VRAM_Delta_Pct  Train_tok_s  Max_Grad_Norm  NaN_Count Status
+R4_QLoRA_T4_FP16_GCOn      512           3.481          4.246             6.061           21.97       510.12         2.2227          0     OK
+R4_QLoRA_T4_FP16_GCOn     1024           4.164          5.260             6.062           26.33       575.19         1.8594          0     OK
+R4_QLoRA_T4_FP16_GCOn     2048           5.530          7.291             8.383           31.84       559.32         0.8237          0     OK

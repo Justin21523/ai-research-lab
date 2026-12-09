@@ -1,0 +1,28 @@
+{
+  "lab": "T3-1_Lab01_GQA_RoPE_QLoRA_Bench",
+  "timestamp_utc": "2026-12-09T14:32:59.240555+00:00",
+  "git_commit_hash": "151b9cf",
+  "model_id": "Qwen/Qwen2.5-3B",
+  "gpu_name": "Tesla T4",
+  "compute_capability": "sm_75",
+  "vram_total_gib": 14.56,
+  "run_mode": "T4_LITE_R4",
+  "compute_dtype": "FP16",
+  "python_version": "3.13.16",
+  "torch_version": "2.14.1+cu130",
+  "stage_a_verification": {
+    "rope_relative_invariance_err": 1.5987211554602254e-13,
+    "rope_permutation_equiv_err": 4.440892098500626e-16,
+    "kv_cache_mb_per_1k_mha": 294.912,
+    "kv_cache_mb_per_1k_gqa2": 36.864,
+    "kv_cache_mb_per_1k_mqa": 18.432,
+    "gqa_compression_ratio": 8.0,
+    "status": "PASS"
+  },
+  "wikitext2_eval": {
+    "base_ppl": 13.1847,
+    "nf4_ppl": 14.4864,
+    "ppl_delta_pct": 9.873,
+    "logits_kl_div": 0.119731
+  }
+}
