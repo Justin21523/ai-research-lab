@@ -12,7 +12,7 @@
 
 ## 首波任務 Checklist
 
-- [ ] **T1-1**：MLP 反向傳播、梯度消失／爆炸、Norm（BN/LN/RMSNorm）與最佳化器（SGD/AdamW）比較  
+- [x] **T1-1**：MLP 反向傳播、梯度消失／爆炸、Norm（BN/LN/RMSNorm）與最佳化器（SGD/AdamW）比較  
     
   - Deep Research：已完成並同步（01\_dl\_core/\[DR\]\_20261209\_MLP\_Gradient\_Flow\_Optimizers.md，含本地 .html 與 Drive 原生 Google Docs）  
   - 相關論文：已完成下載與 MinerU 4.x OCR 轉檔（7 篇，位於 01\_papers\_markdown/）：T1-1\_2010\_Xavier\_Init.md、T1-1\_2015\_Kaiming\_Init.md、T1-1\_2015\_BatchNorm.md、T1-1\_2016\_LayerNorm.md、T1-1\_2019\_RMSNorm.md、T1-1\_2014\_Adam.md、T1-1\_2017\_AdamW.md  
