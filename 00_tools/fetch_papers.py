@@ -3,7 +3,7 @@
 本地論文批次下載腳本（支援按波次下載 100% Open Access 論文）
 下載之 PDF 存於 00_papers_inbox/（不上 Public GitHub）。
 用法：
-  python3 00_tools/fetch_papers.py              # 預設下載最新波次 (t1-2)
+  python3 00_tools/fetch_papers.py              # 預設下載最新波次 (t1-3)
   python3 00_tools/fetch_papers.py --wave all   # 檢查並下載全部已登記論文
 """
 
@@ -43,6 +43,15 @@ PAPERS_BY_WAVE = {
         ("T1-2_2021_Swin_Transformer.pdf", "https://arxiv.org/pdf/2103.14030.pdf"),
         ("T1-2_2022_ConvNeXt.pdf", "https://arxiv.org/pdf/2201.03545.pdf"),
     ],
+    "t1-3": [
+        # --- DL-Core (T1-3: RNN, LSTM/GRU & Seq2Seq Attention) ---
+        ("T1-3_2012_RNN_Difficulty_Gradient.pdf", "https://arxiv.org/pdf/1211.5063.pdf"),
+        ("T1-3_2014_GRU_Cho.pdf", "https://arxiv.org/pdf/1406.1078.pdf"),
+        ("T1-3_2014_Seq2Seq_Sutskever.pdf", "https://arxiv.org/pdf/1409.3215.pdf"),
+        ("T1-3_2014_Bahdanau_Attention.pdf", "https://arxiv.org/pdf/1409.0473.pdf"),
+        ("T1-3_2015_Luong_Attention.pdf", "https://arxiv.org/pdf/1508.04025.pdf"),
+        ("T1-3_2015_LSTM_Odyssey.pdf", "https://arxiv.org/pdf/1503.04069.pdf"),
+    ],
 }
 
 
@@ -55,7 +64,7 @@ def download_pdf(filename: str, url: str) -> bool:
     print(f"⬇️  下載中：{filename} <- {url}")
     req = urllib.request.Request(
         url,
-        headers={"User-Agent": "AI-Research-Lab-PaperFetcher/1.1 (Academic Study)"},
+        headers={"User-Agent": "AI-Research-Lab-PaperFetcher/1.2 (Academic Study)"},
     )
     try:
         with urllib.request.urlopen(req, timeout=45) as resp:
@@ -73,7 +82,7 @@ def download_pdf(filename: str, url: str) -> bool:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--wave", default="t1-2", choices=["wave1", "t1-2", "all"])
+    parser.add_argument("--wave", default="t1-3", choices=["wave1", "t1-2", "t1-3", "all"])
     args = parser.parse_args()
 
     if args.wave == "all":

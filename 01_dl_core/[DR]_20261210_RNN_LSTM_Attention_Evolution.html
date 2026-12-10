@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>序列建模演進、長程梯度動力學與 Transformer 範式橋接 | 技術深研工作台</title>
+  <!-- Chosen Palette: Warm Stone & Academic Slate (Background #faf8f5, Card #ffffff, Border #e7e2d8, Primary Slate #1e293b, Terracotta Accent #c2410c, Teal #0f766e, Indigo #3730a3) -->
+  <!-- Application Structure Plan: The SPA is architected as a five-module interactive research workbench tailored for deep learning researchers and systems engineers, accompanied by a searchable chronological literature archive. Rather than passive scrolling, each theoretical section pairs rigorous KaTeX mathematical derivations with live parameterizable simulations (BPTT Jacobian spectral decay, LSTM Forget Gate & Chrono Init dynamics, Seq2Seq Attention memory & Canvas alignment heatmap, LLM KV Cache vs. SSM memory wall, and Colab T4 Lab 03 benchmark explorer). This active-learning layout lets users directly test boundary conditions (e.g., sigma_max > 1, b_f=0 vs Chrono, 128K context KV Cache explosion) while cross-referencing exact equations. -->
+  <!-- Visualization & Content Choices: 1. BPTT Jacobian Simulator -> Goal: Demonstrate exponential vanishing/exploding & gradient clipping -> Viz: Dual-series Chart.js line chart + live metric cards -> Interaction: Sliders for singular value, activation type, T, and clipping threshold -> Justification: Directly visualizes Pascanu et al. bounds without SVG. 2. LSTM/GRU Memory & Compute Lab -> Goal: Compare CEC gradient flow & parameter/FLOPs trade-offs -> Viz: Chart.js log-scale gradient retention curve + dynamic parameter/FLOPs table -> Interaction: Toggle b_f=0, b_f=1, Chrono Init and adjust d_x, d_h, B -> Justification: Clarifies why Chrono Init solves T=200 decay and how GRU saves 25% compute. 3. Seq2Seq & Attention Explorer -> Goal: Contrast Pre/Post-step alignment, tensor VRAM, and OOD reversal alignment -> Viz: Native HTML5 Canvas LxL alignment heatmap + VRAM comparator -> Interaction: Switch No-Attn / Bahdanau / Luong / Scaled Dot and adjust sequence length L -> Justification: Canvas renders crisp LxL attention matrices dynamically without SVG. 4. LLM Engine Bridge & KV Cache Wall -> Goal: Illustrate O(T) KV Cache explosion vs O(1) SSM state -> Viz: Chart.js log-scale memory scaling chart -> Interaction: Context length selector (4K to 256K) & architecture checkboxes -> Justification: Quantifies the 128x-2048x memory compression of SSM/Hybrid engines. 5. Lab 03 T4 Benchmark & Literature -> Goal: Operationalize Colab T4 experiments & index 23 foundational papers -> Viz: Chart.js benchmark curves + filterable table -> Interaction: Task/length toggles and keyword/era filters. -->
+  <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/contrib/auto-render.min.js"></script>
+  <style>
+    body {
+      background-color: #faf8f5;
+      color: #1e293b;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    }
+    .chart-container {
+      position: relative;
+      width: 100%;
+      max-width: 680px;
+      margin-left: auto;
+      margin-right: auto;
+      height: 300px;
+      max-height: 380px;
+    }
+    @media (min-width: 768px) {
+      .chart-container {
+        height: 340px;
+      }
+    }
+    .math-box {
+      background-color: #fcfbf9;
+      border: 1px solid #e7e2d8;
+      border-left: 4px solid #0f766e;
+      overflow-x: auto;
+    }
+    .math-box-warn {
+      background-color: #fffaf7;
+      border: 1px solid #fed7aa;
+      border-left: 4px solid #c2410c;
+      overflow-x: auto;
+    }
+    .nav-pill.active {
+      background-color: #1e293b;
+      color: #ffffff;
+    }
+    .katex-display {
+      margin: 0.65em 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding-bottom: 2px;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-amber-200 selection:text-slate-900">
+
+  <header class="sticky top-0 z-40 bg-[#faf8f5]/95 backdrop-blur border-b border-[#e7e2d8]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-slate-900 text-amber-300 font-mono font-bold text-sm shrink-0">∇T</span>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900">序列建模演進、長程梯度動力學與 Transformer 範式橋接</h1>
+          <p class="text-xs text-slate-500">深度學習研究員與系統工程師技術深研互動報告（RNN → LSTM/GRU → Seq2Seq Attention → LLM / SSM）</p>
+        </div>
+      </div>
+      <nav aria-label="章節導覽" class="flex flex-wrap gap-1.5 text-xs font-medium">
+        <button data-target="sec-overview" class="nav-pill active px-3 py-1.5 rounded-md transition border border-transparent hover:border-slate-300">總覽與演進光譜</button>
+        <button data-target="sec-bptt" class="nav-pill px-3 py-1.5 rounded-md transition bg-white text-slate-700 border border-[#e7e2d8] hover:bg-stone-100">1. BPTT 梯度病理</button>
+        <button data-target="sec-gated" class="nav-pill px-3 py-1.5 rounded-md transition bg-white text-slate-700 border border-[#e7e2d8] hover:bg-stone-100">2. LSTM/GRU 動力學</button>
+        <button data-target="sec-seq2seq" class="nav-pill px-3 py-1.5 rounded-md transition bg-white text-slate-700 border border-[#e7e2d8] hover:bg-stone-100">3. Seq2Seq Attention</button>
+        <button data-target="sec-llm" class="nav-pill px-3 py-1.5 rounded-md transition bg-white text-slate-700 border border-[#e7e2d8] hover:bg-stone-100">4. LLM 與 SSM 橋接</button>
+        <button data-target="sec-lab" class="nav-pill px-3 py-1.5 rounded-md transition bg-white text-slate-700 border border-[#e7e2d8] hover:bg-stone-100">5. Lab 03 與文獻</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-12">
+
+    <section id="sec-overview" class="scroll-mt-24 space-y-6">
+      <div class="bg-white rounded-2xl border border-[#e7e2d8] p-6 sm:p-8 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <span class="text-xs font-semibold uppercase tracking-wider text-teal-800 bg-teal-50 border border-teal-200 px-2.5 py-1 rounded">Executive Synthesis · 帕累托前沿博弈</span>
+          <span class="text-xs font-mono text-slate-500">1990 Elman SRN ──▶ 2024+ Hybrid SSM-Transformer</span>
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 mb-4">序列建模三十餘年的核心張力：梯度穩定性、記憶容量與硬體並行度</h2>
+        <p class="text-slate-700 leading-relaxed text-sm sm:text-base mb-6">
+          序列建模架構的演進本質上是一場在<strong>長程梯度穩定性</strong>、<strong>記憶表徵容量</strong>與<strong>硬體並行效率</strong>之間持續尋求帕累托前沿的理論與系統工程博弈。從 Elman RNN 暴露的循環雅可比矩陣指數級收縮與發散病理，到 LSTM 與 GRU 透過門控加法傳輸建立常數誤差流（CEC），再到 Bahdanau 與 Luong Attention 打破固定維度 Context Vector 的資訊論瓶頸，最終催生以 $\mathcal{O}(1)$ 串行路徑飽和 GPU Tensor Core 的 Transformer Self-Attention。然而在 128K–256K 超長上下文推論下，無損 KV Cache 遭遇嚴峻的 $\mathcal{O}(T)$ HBM 記憶體牆，促使 Linear Attention 與 Mamba（SSD）以固定大小矩陣狀態重新融合兩者優勢，並收斂至如 Jamba（1:7 Attention:Mamba）的混合架構引擎。
+        </p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <div class="rounded-xl bg-[#faf8f5] border border-[#e7e2d8] p-4">
+            <div class="text-xs font-semibold text-slate-500 mb-1">RNN 雅可比收縮上界</div>
+            <div class="text-lg font-bold font-mono text-orange-700">$\big(\gamma \cdot \sigma_{\max}(W_{hh})\big)^{T-k}$</div>
+            <p class="text-xs text-slate-600 mt-1.5">$\sigma_{\max} < 1/\gamma$ 時長程梯度指數歸零；跨越分岔邊界則誘發高曲率懸崖爆炸。</p>
+          </div>
+          <div class="rounded-xl bg-[#faf8f5] border border-[#e7e2d8] p-4">
+            <div class="text-xs font-semibold text-slate-500 mb-1">Attention 顯存降維躍遷</div>
+            <div class="text-lg font-bold font-mono text-teal-800">16 GB ──▶ 32 MB</div>
+            <p class="text-xs text-slate-600 mt-1.5">Luong 雙線性 GEMM 將並行中間分數張量由四維 $[B,T,S,d_a]$ 降至三維 $[B,T,S]$，節省 512 倍顯存。</p>
+          </div>
+          <div class="rounded-xl bg-[#faf8f5] border border-[#e7e2d8] p-4">
+            <div class="text-xs font-semibold text-slate-500 mb-1">T4 FP16 Roofline 轉折點</div>
+            <div class="text-lg font-bold font-mono text-indigo-800">203.1 FLOP/Byte</div>
+            <p class="text-xs text-slate-600 mt-1.5">RNN 因 $\mathcal{O}(T)$ 串行依賴深陷頻寬瓶頸；Transformer 打包 GEMM 飽和 Tensor Core。</p>
+          </div>
+          <div class="rounded-xl bg-[#faf8f5] border border-[#e7e2d8] p-4">
+            <div class="text-xs font-semibold text-slate-500 mb-1">128K 上下文狀態壓縮</div>
+            <div class="text-lg font-bold font-mono text-slate-900">64 GB ──▶ 32 MB</div>
+            <p class="text-xs text-slate-600 mt-1.5">8B 級別模型在 128K 長度下，Mamba/Linear Attention 常數矩陣狀態較 MHA 縮減 2,048 倍。</p>
+          </div>
+        </div>
+
+        <div class="border-t border-[#e7e2d8] pt-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <span class="text-sm font-bold text-slate-800">點擊探索架構範式演進節點：</span>
+            <span class="text-xs text-slate-500">切換不同時期以檢視狀態表達、時間複雜度與核心突破</span>
+          </div>
+          <div id="timeline-buttons" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 mb-4"></div>
+          <div id="timeline-detail" class="rounded-xl bg-[#faf8f5] border border-[#e7e2d8] p-4 text-sm"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="sec-bptt" class="scroll-mt-24 space-y-6">
+      <div class="bg-white rounded-2xl border border-[#e7e2d8] p-6 sm:p-8 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-orange-800 bg-orange-50 border border-orange-200 px-2.5 py-1 rounded">Section 01 · BPTT & Gradient Pathologies</span>
+          <span class="text-xs font-mono text-slate-500">Elman (1990) · Bengio et al. (1994) · Pascanu et al. (2013)</span>
+        </div>
+        <h2 class="text-xl sm:text-2xl font-bold text-slate-900 mb-3">一、RNN 隨時間反向傳播（BPTT）與梯度病理分析</h2>
+        <p class="text-slate-700 text-sm sm:text-base leading-relaxed mb-6">
+          本節嚴格推導 Elman Simple Recurrent Network 的狀態演化與跨時域伴隨梯度（Adjoint Gradient）連乘結構，剖析循環雅可比矩陣 $J_j = \operatorname{diag}(1 - h_j^{\odot 2}) W_{hh}$ 的最大奇異值 $\sigma_{\max}(W_{hh})$ 與激活函數導數上界 $\gamma$ 如何主導梯度消失與爆炸，並透過右側互動模擬器即時觀察不同譜半徑、序列長度 $T$、Gradient Clipping（$\tau$）與 Truncated BPTT（$k_2$）對回傳梯度範數的影響。
+        </p>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div class="lg:col-span-6 space-y-4">
+            <div class="math-box rounded-xl p-4 text-sm">
+              <div class="font-bold text-slate-900 mb-1">1.1 Elman RNN 前向動力學與 BPTT 梯度連乘公式</div>
+              <p class="text-xs text-slate-600 mb-2">給定輸入 $\{x_1, \dots, x_T\}$，隱藏狀態 $h_t \in \mathbb{R}^{d_h}$ 依離散非線性動力系統更新：</p>
+              $$a_t = W_{hh} h_{t-1} + W_{xh} x_t + b, \qquad h_t = \tanh(a_t)$$
+              <p class="text-xs text-slate-600 mt-2 mb-1">第 $T$ 步損失 $\mathcal{L}_T$ 對共享循環權重 $W_{hh}$ 之全導數展開（區分局部顯式偏導 $\frac{\partial^+ h_k}{\partial W_{hh}}$）：</p>
+              $$\frac{\partial \mathcal{L}_T}{\partial W_{hh}} = \sum_{k=1}^{T} \frac{\partial \mathcal{L}_T}{\partial h_T} \left( \prod_{j=k+1}^{T} \frac{\partial h_j}{\partial h_{j-1}} \right) \frac{\partial^+ h_k}{\partial W_{hh}}$$
+              <p class="text-xs text-slate-600 mt-2 mb-1">單步循環雅可比（Recurrent Jacobian）與伴隨向量 $\delta_k \triangleq (\frac{\partial \mathcal{L}_T}{\partial a_k})^\top$ 遞推：</p>
+              $$J_j \triangleq \frac{\partial h_j}{\partial h_{j-1}} = \operatorname{diag}\!\left(1 - h_j^{\odot 2}\right) W_{hh}, \qquad \nabla_{W_{hh}} \mathcal{L}_T = \sum_{k=1}^{T} \delta_k h_{k-1}^\top$$
+            </div>
+
+            <div class="math-box-warn rounded-xl p-4 text-sm">
+              <div class="font-bold text-slate-900 mb-1">1.2 奇異值上界與雙曲吸引子張力（Pascanu et al., 2013）</div>
+              <p class="text-xs text-slate-600 mb-2">令 $\gamma \triangleq \sup_{z} |\sigma'(z)|$（$\tanh$ 為 $1$，Logistic Sigmoid 為 $\frac{1}{4}$）。由算子範數次乘性：</p>
+              $$\left\| \frac{\partial h_T}{\partial h_k} \right\|_2 = \left\| \prod_{j=k+1}^{T} D_j W_{hh} \right\|_2 \le \Big(\gamma \cdot \sigma_{\max}(W_{hh})\Big)^{T-k}$$
+              <ul class="text-xs text-slate-700 space-y-1.5 mt-2 list-disc pl-4">
+                <li><strong>梯度消失充分條件：</strong>$\sigma_{\max}(W_{hh}) < \frac{1}{\gamma}$（$\tanh$ 小於 $1$，Sigmoid 小於 $4$），誤差隨 $T-k$ 指數歸零。</li>
+                <li><strong>梯度爆炸必要條件：</strong>$\sigma_{\max}(W_{hh}) > \frac{1}{\gamma}$；當參數跨越吸引域分岔邊界（Bifurcation Boundary），曲率沿主特徵方向呈 $\ge C\alpha^t$ 暴增形成高曲率懸崖。</li>
+              </ul>
+            </div>
+
+            <div class="rounded-xl bg-[#faf8f5] border border-[#e7e2d8] p-4 text-xs sm:text-sm space-y-2">
+              <div class="font-bold text-slate-900">1.3 Gradient Clipping 與 Truncated BPTT 的穩定性機制與代價</div>
+              <p class="text-slate-700">
+                <strong>範數截斷（Norm Clipping）：</strong>當 $\|g\|_2 > \tau$ 時縮放 $\tilde{g} = \frac{\tau}{\|g\|_2} g$，精確保留局部下降方向並將單步參數位移限制於 $\eta \tau$，防止撞擊懸崖彈飛；<strong>代價：</strong>完全無法緩解梯度消失。
+              </p>
+              <p class="text-slate-700">
+                <strong>截斷反向傳播 $\text{TBPTT}(k_1, k_2)$：</strong>僅回溯 $k_2$ 步，將激活顯存由 $\mathcal{O}(T d_h)$ 降至 $\mathcal{O}(k_2 d_h)$；<strong>代價：</strong>Tallec &amp; Ollivier (2017) 證明其為<strong>有偏梯度估計</strong>，破壞 SGD 收斂保證並對跨度 $> k_2$ 的依賴失明（ARTBP 雖可去偏但代價是高梯度變異數）。
+              </p>
+            </div>
+          </div>
+
+          <div class="lg:col-span-6 bg-[#faf8f5] rounded-xl border border-[#e7e2d8] p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-slate-900">互動模擬器：BPTT 跨時域梯度範數衰減與截斷效應</h3>
+              <span id="bptt-regime-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded bg-orange-100 text-orange-800">Vanishing Regime</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div class="bg-white p-3 rounded-lg border border-[#e7e2d8]">
+                <div class="flex justify-between font-medium mb-1">
+                  <label for="slider-sigma">循環權重最大奇異值 $\sigma_{\max}(W_{hh})$</label>
+                  <span id="val-sigma" class="font-mono font-bold text-teal-800">0.85</span>
+                </div>
+                <input id="slider-sigma" type="range" min="0.40" max="4.50" step="0.05" value="0.85" class="w-full accent-teal-700" />
+                <div class="flex justify-between text-[11px] text-slate-400 mt-0.5">
+                  <span>0.40 (強收縮)</span><span>1.00</span><span>4.50 (爆炸)</span>
+                </div>
+              </div>
+
+              <div class="bg-white p-3 rounded-lg border border-[#e7e2d8]">
+                <div class="flex justify-between font-medium mb-1">
+                  <label for="select-act">激活函數導數上界 $\gamma$</label>
+                  <span id="val-gamma" class="font-mono font-bold text-indigo-800">$\gamma = 1.00$</span>
+                </div>
+                <select id="select-act" class="w-full mt-1 rounded border border-slate-300 px-2 py-1 text-xs bg-white">
+                  <option value="1.0" selected>tanh (γ = 1.0, 臨界 σ_max = 1.0)</option>
+                  <option value="0.25">Logistic Sigmoid (γ = 0.25, 臨界 σ_max = 4.0)</option>
+                </select>
+              </div>
+
+              <div class="bg-white p-3 rounded-lg border border-[#e7e2d8]">
+                <div class="flex justify-between font-medium mb-1">
+                  <label for="slider-seqT">序列回傳總跨度 $T$</label>
+                  <span id="val-seqT" class="font-mono font-bold text-slate-800">100 步</span>
+                </div>
+                <input id="slider-seqT" type="range" min="20" max="200" step="10" value="100" class="w-full accent-slate-800" />
+              </div>
+
+              <div class="bg-white p-3 rounded-lg border border-[#e7e2d8]">
+                <div class="flex justify-between font-medium mb-1">
+                  <label for="slider-tbptt">TBPTT 截斷窗口 $k_2$ / Clip $\tau$</label>
+                  <span id="val-tbptt" class="font-mono font-bold text-orange-700">k₂=40, τ=1.0</span>
+                </div>
+                <input id="slider-tbptt" type="range" min="10" max="200" step="10" value="40" class="w-full accent-orange-700" />
+              </div>
+            </div>
+
+            <div class="bg-white rounded-xl border border-[#e7e2d8] p-3">
+              <div class="chart-container">
+                <canvas id="chart-bptt"></canvas>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 text-center text-xs">
+              <div class="bg-white p-2.5 rounded-lg border border-[#e7e2d8]">
+                <div class="text-slate-500">有效乘子 $\eta = \gamma \sigma_{\max}$</div>
+                <div id="stat-eta" class="font-mono font-bold text-sm text-slate-900 mt-0.5">0.850</div>
+              </div>
+              <div class="bg-white p-2.5 rounded-lg border border-[#e7e2d8]">
+                <div class="text-slate-500">首步 $t=1$ 理論梯度尺度</div>
+                <div id="stat-t1-grad" class="font-mono font-bold text-sm text-orange-700 mt-0.5">8.70e-8</div>
+              </div>
+              <div class="bg-white p-2.5 rounded-lg border border-[#e7e2d8]">
+                <div class="text-slate-500">TBPTT 顯存節省率</div>
+                <div id="stat-tbptt-save" class="font-mono font-bold text-sm text-teal-800 mt-0.5">60.0%</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="sec-gated" class="scroll-mt-24 space-y-6">
+      <div class="bg-white rounded-2xl border border-[#e7e2d8] p-6 sm:p-8 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-teal-800 bg-teal-50 border border-teal-200 px-2.5 py-1 rounded">Section 02 · Gated Recurrent Memory Dynamics</span>
+          <span class="text-xs font-mono text-slate-500">Hochreiter & Schmidhuber (1997) · Gers et al. (2000) · Cho et al. (2014) · Tallec & Ollivier (2018)</span>
+        </div>
+        <h2 class="text-xl sm:text-2xl font-bold text-slate-900 mb-3">二、門控循環架構（LSTM 與 GRU）的記憶動力學</h2>
+        <p class="text-slate-700 text-sm sm:text-base leading-relaxed mb-6">
+          為克服 Vanilla RNN 乘法覆寫導致的指數級衰減，LSTM 引入獨立細胞狀態 $c_t$ 並透過加法自連接建立<strong>常數誤差流（Constant Error Carousel, CEC）</strong>。然而，完整的細胞雅可比包含一項直接對角通路與三項經由門控回傳的間接路徑；當遺忘門低值飽和（$f_t \to 0$）、預設零偏置初始化（$b_f=0 \implies f_t \approx 0.5$）或輸出端 $\tanh(c_T)$ 飽和時，長程梯度仍會衰減。右側互動實驗室可對比不同遺忘門初始化策略的衰減曲線，並即時計算 Vanilla RNN、GRU 與 LSTM 的參數量及單步 GEMM FLOPs。
+        </p>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div class="lg:col-span-6 space-y-4">
+            <div class="math-box rounded-xl p-4 text-sm">
+              <div class="font-bold text-slate-900 mb-1">2.1 Standard LSTM 門控方程式與精確四項細胞雅可比</div>
+              $$f_t = \sigma(W_{xf} x_t + W_{hf} h_{t-1} + b_f), \quad i_t = \sigma(W_{xi} x_t + W_{hi} h_{t-1} + b_i), \quad o_t = \sigma(W_{xo} x_t + W_{ho} h_{t-1} + b_o)$$
+              $$c_t = f_t \odot c_{t-1} + i_t \odot \tanh(W_{xc} x_t + W_{hc} h_{t-1} + b_c), \qquad h_t = o_t \odot \tanh(c_t)$$
+              <p class="text-xs text-slate-600 mt-2 mb-1">計入 $h_{t-1} = o_{t-1} \odot \tanh(c_{t-1})$ 對三門與候選態之完整偏導（數值誤差 $1.37 \times 10^{-10}$）：</p>
+              $$\frac{\partial c_t}{\partial c_{t-1}} = \underbrace{\operatorname{diag}(f_t)}_{\text{直接 CEC 加法通道}} + \Big[ \underbrace{\operatorname{diag}\!\big(c_{t-1} \odot f_t(1-f_t)\big) W_{hf}}_{\text{Forget Gate 間接項}} + \underbrace{\operatorname{diag}\!\big(\tilde{c}_t \odot i_t(1-i_t)\big) W_{hi}}_{\text{Input Gate 間接項}} + \underbrace{\operatorname{diag}\!\big(i_t(1-\tilde{c}_t^{\odot 2})\big) W_{hc}}_{\text{Candidate 間接項}} \Big] \operatorname{diag}\!\Big(o_{t-1}(1-\tanh^2 c_{t-1})\Big)$$
+            </div>
+
+            <div class="math-box-warn rounded-xl p-4 text-xs sm:text-sm space-y-2">
+              <div class="font-bold text-slate-900">2.2 LSTM 仍發生梯度衰減的三類邊界條件</div>
+              <p class="text-slate-700">
+                <strong>① 零偏置初始化陷阱：</strong>若 $b_f = 0$，初期 $f_t \approx \sigma(0) = 0.5$，經 50 步直接通路即衰減至 $0.5^{50} \approx 8.88 \times 10^{-16}$（低於 FP64 機器精度）；即使設 $b_f = 1$（$f_t \approx 0.7311$），在 100 步跨度下仍衰減至 $2.5 \times 10^{-14}$。
+              </p>
+              <p class="text-slate-700">
+                <strong>② Chrono Initialization 解法（Tallec &amp; Ollivier, 2018）：</strong>依時間形變不變性採樣 $b_f \sim \log\mathcal{U}[1, T_{\max}-1]$ 並設 $b_i = -b_f$，使長程通道初期維持 $f_t \approx 1 - \frac{1}{T_{\max}}$ 且自動約束 $|c_t|$ 有界。
+              </p>
+              <p class="text-slate-700">
+                <strong>③ 遺忘門飽和與輸出讀出瓶頸：</strong>$f_t \to 0$ 時直接通路歸零且 $f_t(1-f_t) \to 0$ 鎖死門控；$o_T \to 0$ 或 $|c_T| \gg 1$（$1 - \tanh^2 c_T \to 0$）則在誤差注入前即截斷梯度。
+              </p>
+            </div>
+
+            <div class="rounded-xl bg-[#faf8f5] border border-[#e7e2d8] p-4 text-xs sm:text-sm space-y-2">
+              <div class="font-bold text-slate-900">2.3 GRU 凸組合耦合與記憶屏蔽特性</div>
+              $$z_t = \sigma(W_{xz} x_t + U_{hz} h_{t-1} + b_z), \quad r_t = \sigma(W_{xr} x_t + U_{hr} h_{t-1} + b_r), \quad h_t = (1 - z_t) \odot h_{t-1} + z_t \odot \tilde{h}_t$$
+              <p class="text-slate-700">
+                GRU 將遺忘與寫入耦合為嚴格凸組合（$(1-z_t) + z_t = 1$），自動維持 $h_t \in (-1, 1)$ 有界並節省 <strong>25% 參數與算力</strong>（3 門 vs. 4 門）；但因缺乏獨立細胞狀態與輸出門 $o_t$ 的<strong>狀態屏蔽（Output Shielding）</strong>，GRU 無法在靜默保存遠距記憶的同時抑制對當前步的干擾。
+              </p>
+            </div>
+          </div>
+
+          <div class="lg:col-span-6 space-y-4">
+            <div class="bg-[#faf8f5] rounded-xl border border-[#e7e2d8] p-4 sm:p-5 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-sm font-bold text-slate-900">LSTM 遺忘門初始化策略：CEC 直接通路穿透率 $\prod f_t$</h3>
+                <select id="select-lstm-tmax" class="text-xs rounded border border-slate-300 bg-white px-2.5 py-1 font-medium">
+                  <option value="50">目標跨度 T = 50</option>
+                  <option value="100">目標跨度 T = 100</option>
+                  <option value="200" selected>目標跨度 T = 200 (Lab 03 基準)</option>
+                </select>
+              </div>
+              <div class="bg-white rounded-xl border border-[#e7e2d8] p-3">
+                <div class="chart-container">
+                  <canvas id="chart-lstm-init"></canvas>
+                </div>
+              </div>
+              <p class="text-xs text-slate-600">
+                圖示對比 Vanilla RNN（$\sigma_{\max}=0.9$）、零偏置 LSTM（$b_f=0$）、經典正偏置 LSTM（$b_f=1.0$）與 Chrono Init（$T_{\max}=200$ 頂層通道）在跨時域回傳時的直接通路梯度保留尺度（對數座標）。
+              </p>
+            </div>
+
+            <div class="bg-[#faf8f5] rounded-xl border border-[#e7e2d8] p-4 sm:p-5 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-sm font-bold text-slate-900">互動參數與單步 GEMM FLOPs 計算器</h3>
+                <div class="flex gap-1.5 text-xs">
+                  <button data-preset="labA" class="preset-btn px-2 py-1 rounded bg-slate-800 text-white font-medium">Lab 03-A (2, 128)</button>
+                  <button data-preset="labB" class="preset-btn px-2 py-1 rounded bg-white border border-slate-300 text-slate-700 font-medium">Lab 03-B (128, 256)</button>
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-xs">
+                <label class="bg-white p-2 rounded border border-[#e7e2d8]">
+                  <span class="text-slate-500 block">輸入維度 $d_x$</span>
+                  <input id="inp-dx" type="number" value="2" min="1" max="4096" class="w-full font-mono font-bold text-slate-900 mt-0.5 focus:outline-none" />
+                </label>
+                <label class="bg-white p-2 rounded border border-[#e7e2d8]">
+                  <span class="text-slate-500 block">隱藏維度 $d_h$</span>
+                  <input id="inp-dh" type="number" value="128" min="8" max="4096" class="w-full font-mono font-bold text-slate-900 mt-0.5 focus:outline-none" />
+                </label>
+                <label class="bg-white p-2 rounded border border-[#e7e2d8]">
+                  <span class="text-slate-500 block">批次大小 $B$</span>
+                  <input id="inp-batch" type="number" value="128" min="1" max="2048" class="w-full font-mono font-bold text-slate-900 mt-0.5 focus:outline-none" />
+                </label>
+              </div>
+              <div class="overflow-x-auto bg-white rounded-xl border border-[#e7e2d8]">
+                <table class="w-full text-xs text-left">
+                  <thead class="bg-stone-100 text-slate-700 border-b border-[#e7e2d8]">
+                    <tr>
+                      <th class="py-2 px-3">循環架構</th>
+                      <th class="py-2 px-3">理論參數量 (單偏置)</th>
+                      <th class="py-2 px-3">PyTorch 實作參數量</th>
+                      <th class="py-2 px-3">單步前向 GEMM FLOPs</th>
+                      <th class="py-2 px-3">相對算力比</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbody-params" class="divide-y divide-[#e7e2d8] font-mono"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="sec-seq2seq" class="scroll-mt-24 space-y-6">
+      <div class="bg-white rounded-2xl border border-[#e7e2d8] p-6 sm:p-8 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-indigo-800 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded">Section 03 · Seq2Seq Bottleneck & Attention Evolution</span>
+          <span class="text-xs font-mono text-slate-500">Sutskever et al. (2014) · Bahdanau et al. (2015) · Luong et al. (2015) · Vaswani et al. (2017)</span>
+        </div>
+        <h2 class="text-xl sm:text-2xl font-bold text-slate-900 mb-3">三、Seq2Seq 資訊瓶頸與 Attention 機制誕生</h2>
+        <p class="text-slate-700 text-sm sm:text-base leading-relaxed mb-6">
+          經典 Seq2Seq 將任意長度 $S$ 的來源句強行壓縮至單一固定維度向量 $c = h_S \in \mathbb{R}^{d_h}$，造成長句資訊溢位與遠距梯度稀釋（WMT'14 英譯法上，固定向量 `RNNencdec-50` 僅得 17.82 BLEU，而動態對齊 `RNNsearch-50` 躍升至 26.75 BLEU）。本節嚴格對照 <strong>Bahdanau Additive</strong>（Pre-step 對齊）、<strong>Luong Multiplicative</strong>（Post-step 對齊 + Input-Feeding）與 <strong>Scaled Dot-Product</strong>（$\frac{1}{\sqrt{d_k}}$ 變異數歸一化）的數學結構與張量顯存差異，並透過右側 Canvas 互動熱力圖演示不同注意力機制在序列反轉任務上的對齊聚焦度。
+        </p>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div class="lg:col-span-7 space-y-4">
+            <div class="overflow-x-auto rounded-xl border border-[#e7e2d8]">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-stone-100 text-slate-800 border-b border-[#e7e2d8]">
+                  <tr>
+                    <th class="py-2.5 px-3">對照維度</th>
+                    <th class="py-2.5 px-3 text-orange-900">Bahdanau Additive (2015)</th>
+                    <th class="py-2.5 px-3 text-teal-900">Luong Multiplicative (2015)</th>
+                    <th class="py-2.5 px-3 text-indigo-900">Scaled Dot-Product (2017)</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#e7e2d8] bg-white">
+                  <tr>
+                    <td class="py-2.5 px-3 font-semibold text-slate-800">評分函數 $e_{t,s}$</td>
+                    <td class="py-2.5 px-3 font-mono">$v_a^\top \tanh(W_a s_{t-1} + U_a h_s)$</td>
+                    <td class="py-2.5 px-3 font-mono">$s_t^\top h_s$ (Dot) / $s_t^\top W_a h_s$ (General)</td>
+                    <td class="py-2.5 px-3 font-mono">$\dfrac{q_t^\top k_s}{\sqrt{d_k}}$</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2.5 px-3 font-semibold text-slate-800">對齊計算時機</td>
+                    <td class="py-2.5 px-3"><strong>Pre-step：</strong>以 $s_{t-1}$ 算 $c_t$ 後更新 $s_t$</td>
+                    <td class="py-2.5 px-3"><strong>Post-step：</strong>先推進 $s_t$ 再算 $c_t$ 與 $\tilde{s}_t$</td>
+                    <td class="py-2.5 px-3"><strong>全序列同步並行：</strong>無時間步遞迴依賴</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2.5 px-3 font-semibold text-slate-800">解碼器計算流</td>
+                    <td class="py-2.5 px-3 font-mono text-[11px]">$s_{t-1} \to \alpha_t \to c_t \to s_t \to y_t$</td>
+                    <td class="py-2.5 px-3 font-mono text-[11px]">$s_{t-1} \to s_t \to \alpha_t \to c_t \to \tilde{s}_t \to y_t$</td>
+                    <td class="py-2.5 px-3 font-mono text-[11px]">$(Q, K, V) \to \text{GEMM} \to Y$</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2.5 px-3 font-semibold text-slate-800">並行中間分數張量</td>
+                    <td class="py-2.5 px-3 font-mono text-orange-700 font-bold">$[B, T, S, d_a]$ (四維瓶頸)</td>
+                    <td class="py-2.5 px-3 font-mono text-teal-800 font-bold">$[B, T, S]$ (純 GEMM 相容)</td>
+                    <td class="py-2.5 px-3 font-mono text-indigo-800 font-bold">$[B, H, T, S]$ (多頭 Tensor Core)</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2.5 px-3 font-semibold text-slate-800">大維度數值穩定性</td>
+                    <td class="py-2.5 px-3">經 $\tanh$ 限幅，較穩定</td>
+                    <td class="py-2.5 px-3">未縮放 Dot 在大 $d_h$ 下易飽和</td>
+                    <td class="py-2.5 px-3">$\frac{1}{\sqrt{d_k}}$ 維持單位變異數，防止梯度消失</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="math-box rounded-xl p-4 text-xs sm:text-sm">
+                <div class="font-bold text-slate-900 mb-1">縮放因子 $\frac{1}{\sqrt{d_k}}$ 的變異數推導</div>
+                <p class="text-slate-600 text-xs mb-1">設 $q_i, k_i$ 獨立同分佈、均值 $0$、變異數 $1$，則內積 $z = \sum_{i=1}^{d_k} q_i k_i$：</p>
+                $$\mathbb{E}[z] = 0, \qquad \operatorname{Var}(z) = \sum_{i=1}^{d_k} \mathbb{E}[q_i^2]\mathbb{E}[k_i^2] = d_k$$
+                <p class="text-slate-600 text-xs mt-1">未縮放時標準差隨 $\sqrt{d_k}$ 擴張，將 Softmax 推入 one-hot 飽和區使雅可比 $p_i(\delta_{ij} - p_j) \to 0$。</p>
+              </div>
+
+              <div class="bg-[#faf8f5] rounded-xl border border-[#e7e2d8] p-4 text-xs space-y-2">
+                <div class="font-bold text-slate-900">並行中間分數張量顯存對比 (FP32)</div>
+                <div class="flex items-center justify-between">
+                  <span class="text-slate-600">測試配置：$B=32, T=S=512, d_a=512$</span>
+                </div>
+                <div class="space-y-1.5 pt-1">
+                  <div>
+                    <div class="flex justify-between font-mono text-[11px] mb-0.5">
+                      <span>Bahdanau $[B, T, S, d_a]$</span>
+                      <span class="text-orange-700 font-bold">16,384 MB (16.0 GB)</span>
+                    </div>
+                    <div class="w-full bg-stone-200 rounded-full h-2">
+                      <div class="bg-orange-600 h-2 rounded-full" style="width: 100%"></div>
+                    </div>
+                  </div>
+                  <div>
+                    <div class="flex justify-between font-mono text-[11px] mb-0.5">
+                      <span>Luong / Dot $[B, T, S]$</span>
+                      <span class="text-teal-800 font-bold">32 MB (節省 512×)</span>
+                    </div>
+                    <div class="w-full bg-stone-200 rounded-full h-2">
+                      <div class="bg-teal-700 h-2 rounded-full" style="width: 1.5%"></div>
+                    </div>
+                  </div>
+                </div>
+                <p class="text-[11px] text-slate-500 pt-1">四維廣播加法 tensor 直接耗盡整張 T4 顯存，證明雙線性矩陣乘法是邁向 Transformer 的必要硬體條件。</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 bg-[#faf8f5] rounded-xl border border-[#e7e2d8] p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-slate-900">互動 $L \times L$ Attention 對齊熱力圖模擬</h3>
+              <span id="attn-entropy-badge" class="text-xs font-mono bg-white border border-[#e7e2d8] px-2 py-0.5 rounded text-teal-800">平均熵 H = 0.28 nats</span>
+            </div>
+            <p class="text-xs text-slate-600">
+              任務：變長序列反轉（訓練 $L \in [10, 30]$）。理想對齊應呈現自右上 $(s=L, t=1)$ 至左下 $(s=1, t=L)$ 的銳利反對角線亮帶。
+            </p>
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <select id="select-attn-mode" class="rounded border border-slate-300 bg-white px-2.5 py-1.5 font-medium">
+                <option value="luong">Luong General + Input-Feeding</option>
+                <option value="bahdanau">Bahdanau Additive (Pre-step)</option>
+                <option value="unscaled">Unscaled Dot (d_k=256 過飽和)</option>
+                <option value="noattn">No-Attention (靜態壓縮退化)</option>
+              </select>
+              <select id="select-attn-len" class="rounded border border-slate-300 bg-white px-2.5 py-1.5 font-medium">
+                <option value="20" selected>In-Distribution: L = 20</option>
+                <option value="45">OOD 長句外推: L = 45</option>
+              </select>
+            </div>
+            <div class="bg-white rounded-xl border border-[#e7e2d8] p-3 flex flex-col items-center">
+              <canvas id="canvas-attn-heatmap" width="320" height="320" class="w-full max-w-[320px] aspect-square rounded border border-stone-200"></canvas>
+              <div class="flex justify-between w-full max-w-[320px] text-[11px] font-mono text-slate-500 mt-1.5">
+                <span>Encoder 位置 s = 1</span>
+                <span>──▶</span>
+                <span>s = L</span>
+              </div>
+            </div>
+            <div id="attn-caption" class="text-xs text-slate-700 bg-white p-2.5 rounded-lg border border-[#e7e2d8]"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="sec-llm" class="scroll-mt-24 space-y-6">
+      <div class="bg-white rounded-2xl border border-[#e7e2d8] p-6 sm:p-8 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-800 bg-stone-200 px-2.5 py-1 rounded">Section 04 · Modern LLM Engine Bridge & SSM</span>
+          <span class="text-xs font-mono text-slate-500">Roofline Model · KV Cache Wall · Mamba-2 SSD · Jelassi et al. (2024) · Jamba-1.5</span>
+        </div>
+        <h2 class="text-xl sm:text-2xl font-bold text-slate-900 mb-3">四、從循環序列到現代 LLM 引擎的架構橋接</h2>
+        <p class="text-slate-700 text-sm sm:text-base leading-relaxed mb-6">
+          現代 LLM 捨棄 RNN 的決定性動力在於<strong>有效記憶路徑長度歸一化（$\mathcal{O}(T) \to \mathcal{O}(1)$）</strong>與 <strong>GPU Roofline 算術強度匹配</strong>（NVIDIA T4 FP16 轉折點達 203.1 FLOP/Byte，H100 SXM 達 295.2 FLOP/Byte）。然而自回歸 Decode 階段的 $\mathcal{O}(T)$ KV Cache 顯存膨脹促使 Linear Attention 與 Mamba-2（Structured State Space Duality, SSD）以固定矩陣狀態重建常數推論記憶體；同時 Jelassi et al. (ICML 2024) 證明的固定狀態複製容量下界，解釋了為何生產級長文本引擎（如 Jamba-1.5）收斂於 1:7 Attention-Mamba 混合架構。
+        </p>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div class="lg:col-span-6 space-y-4">
+            <div class="overflow-x-auto rounded-xl border border-[#e7e2d8]">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-stone-100 text-slate-800 border-b border-[#e7e2d8]">
+                  <tr>
+                    <th class="py-2.5 px-3">網路層類型</th>
+                    <th class="py-2.5 px-3">單層計算複雜度</th>
+                    <th class="py-2.5 px-3">最小串行步數</th>
+                    <th class="py-2.5 px-3">任意兩點最大路徑</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#e7e2d8] bg-white font-mono">
+                  <tr class="bg-teal-50/40">
+                    <td class="py-2 px-3 font-sans font-bold text-teal-900">Self-Attention</td>
+                    <td class="py-2 px-3">$\mathcal{O}(T^2 \cdot d)$</td>
+                    <td class="py-2 px-3 text-teal-800 font-bold">$\mathcal{O}(1)$</td>
+                    <td class="py-2 px-3 text-teal-800 font-bold">$\mathcal{O}(1)$</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2 px-3 font-sans font-semibold text-slate-800">Recurrent (RNN/LSTM)</td>
+                    <td class="py-2 px-3">$\mathcal{O}(T \cdot d^2)$</td>
+                    <td class="py-2 px-3 text-orange-700 font-bold">$\mathcal{O}(T)$</td>
+                    <td class="py-2 px-3 text-orange-700 font-bold">$\mathcal{O}(T)$</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2 px-3 font-sans font-semibold text-slate-800">Convolutional</td>
+                    <td class="py-2 px-3">$\mathcal{O}(k \cdot T \cdot d^2)$</td>
+                    <td class="py-2 px-3">$\mathcal{O}(1)$</td>
+                    <td class="py-2 px-3">$\mathcal{O}(\log_k T)$</td>
+                  </tr>
+                  <tr>
+                    <td class="py-2 px-3 font-sans font-semibold text-slate-800">Mamba-2 (SSD) / Linear</td>
+                    <td class="py-2 px-3">$\mathcal{O}(T \cdot d \cdot N)$</td>
+                    <td class="py-2 px-3">$\mathcal{O}(\log T)$ / Chunk</td>
+                    <td class="py-2 px-3">固定矩陣狀態壓縮</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="math-box rounded-xl p-4 text-xs sm:text-sm space-y-2">
+              <div class="font-bold text-slate-900">Linear Attention 與 Mamba-2 結構化狀態空間對偶（SSD）</div>
+              <p class="text-slate-700">
+                <strong>核化線性注意力（Katharopoulos et al., 2020）：</strong>利用矩陣結合律將自回歸化約為固定矩陣狀態 $S_t = S_{t-1} + \phi(k_t) v_t^\top \in \mathbb{R}^{d_k \times d_v}$，Decode 階段享 $\mathcal{O}(1)$ 記憶體與 $\mathcal{O}(d^2)$ 算力。
+              </p>
+              <p class="text-slate-700">
+                <strong>Mamba-2 SSD（Dao &amp; Gu, 2024）：</strong>當選擇性離散化 $\bar{A}_t = a_t I$ 為純量倍單位陣時，SSM 轉換矩陣 $M_{ij} = C_i^\top \left(\prod_{k=j+1}^i a_k\right) B_j$ 嚴格等價於帶衰減遮罩的因果線性注意力，可重構為 <strong>Chunkwise Tensor Core GEMM</strong>（較 Mamba-1 提速 2–8×）。
+              </p>
+            </div>
+
+            <div class="math-box-warn rounded-xl p-4 text-xs sm:text-sm space-y-1.5">
+              <div class="font-bold text-slate-900">為何需要 Hybrid 混合引擎？（Jelassi et al., ICML 2024 容量下界）</div>
+              <p class="text-slate-700">
+                任意固定狀態空間 $\mathcal{S}$ 的廣義狀態空間模型（GSSM），若狀態位元容量滿足 $\operatorname{mem}(\mathcal{S}) < L \log(|D|) - 1$，在均勻隨機字串複製上錯誤率必超過 50%（需多出 100× 訓練樣本且在 70+ 筆電話簿檢索中 2.8B Mamba 仍敗給 410M Pythia Transformer）。
+              </p>
+              <p class="text-slate-700">
+                <strong>Jamba-1.5 工程合流：</strong>採 <strong>1:7 比例</strong>交錯 GQA Attention 與 Mamba 層，僅保留 12.5% Attention 層即在 RULER 256K 檢索維持 93.9% 精確率，同時將 256K KV Cache 壓縮至 4–9 GB。
+              </p>
+            </div>
+          </div>
+
+          <div class="lg:col-span-6 bg-[#faf8f5] rounded-xl border border-[#e7e2d8] p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-slate-900">推論記憶體牆對比：KV Cache vs. 固定矩陣狀態 (8B 級別, FP16)</h3>
+              <select id="select-ctx-len" class="text-xs rounded border border-slate-300 bg-white px-2.5 py-1 font-mono font-bold text-indigo-900">
+                <option value="4">上下文 T = 4K</option>
+                <option value="32">上下文 T = 32K</option>
+                <option value="128" selected>上下文 T = 128K</option>
+                <option value="256">上下文 T = 256K</option>
+              </select>
+            </div>
+
+            <div class="bg-white rounded-xl border border-[#e7e2d8] p-3">
+              <div class="chart-container">
+                <canvas id="chart-kv-cache"></canvas>
+              </div>
+            </div>
+
+            <div id="kv-summary-cards" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="sec-lab" class="scroll-mt-24 space-y-6">
+      <div class="bg-white rounded-2xl border border-[#e7e2d8] p-6 sm:p-8 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-teal-800 bg-teal-50 border border-teal-200 px-2.5 py-1 rounded">Section 05 · Colab T4 Verification Spec (Lab 03)</span>
+          <span class="text-xs font-mono text-slate-500">NVIDIA Tesla T4 (16 GB GDDR6) · FP32 精度 · 總耗時 ~5.1–5.6 分鐘</span>
+        </div>
+        <h2 class="text-xl sm:text-2xl font-bold text-slate-900 mb-3">五、Colab 單卡 T4 輕量對照實驗規格（Lab 03）與預期判讀基準</h2>
+        <p class="text-slate-700 text-sm sm:text-base leading-relaxed mb-6">
+          本實驗規格專為 Google Colab 單張 <strong>NVIDIA T4（16 GB）</strong>設計，全程採 FP32 避免短迴圈 AMP 開銷並精確解析低至 $10^{-38}$ 的梯度範數。核心必跑組僅需 <strong>2.79 分鐘</strong>（含全部選修消融共約 5.1–5.6 分鐘，峰值 VRAM &lt; 2.0 GB），遠低於 8–10 分鐘上限。下方提供兩階段預期實驗曲線互動檢視器與關鍵工程防呆檢查清單。
+        </p>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start mb-6">
+          <div class="lg:col-span-6 bg-[#faf8f5] rounded-xl border border-[#e7e2d8] p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-slate-900">Phase A：Adding Problem 長程記憶誤差掃描</h3>
+              <span class="text-xs font-mono bg-orange-100 text-orange-800 px-2 py-0.5 rounded">無記憶基線 MSE = 1/6 ≈ 0.1667</span>
+            </div>
+            <div class="bg-white rounded-xl border border-[#e7e2d8] p-3">
+              <div class="chart-container">
+                <canvas id="chart-lab-a"></canvas>
+              </div>
+            </div>
+            <p class="text-xs text-slate-600">
+              <strong>判讀基準：</strong>Vanilla RNN 在 $T=20$ 收斂、$T=50$ 震盪，至 $T \in \{100, 200\}$ 完全鎖死於無記憶基線 0.1667；GRU 與配備正偏置 / Chrono Init 的 LSTM 在 $T=200$ 仍穩定擊穿基線。
+            </p>
+          </div>
+
+          <div class="lg:col-span-6 bg-[#faf8f5] rounded-xl border border-[#e7e2d8] p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-slate-900">Phase B：Seq2Seq 序列反轉與 OOD 長度外推</h3>
+              <span class="text-xs font-mono bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded">訓練區間 L ∈ [10, 30]</span>
+            </div>
+            <div class="bg-white rounded-xl border border-[#e7e2d8] p-3">
+              <div class="chart-container">
+                <canvas id="chart-lab-b"></canvas>
+              </div>
+            </div>
+            <p class="text-xs text-slate-600">
+              <strong>判讀基準：</strong>No-Attention GRU 在 $L \ge 30$ 發生 Sequence Exact-Match 斷崖崩潰；Bahdanau 與 Luong Attention 在 $L \le 30$ 維持近 100% 精度並在 $L=40$–$50$ OOD 外推大幅領先。
+            </p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div class="lg:col-span-7 overflow-x-auto rounded-xl border border-[#e7e2d8]">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-stone-100 text-slate-800 border-b border-[#e7e2d8]">
+                <tr>
+                  <th class="py-2.5 px-3">實驗階段</th>
+                  <th class="py-2.5 px-3">模型與維度配置</th>
+                  <th class="py-2.5 px-3">訓練步數</th>
+                  <th class="py-2.5 px-3">保守估算耗時</th>
+                  <th class="py-2.5 px-3">峰值 VRAM</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#e7e2d8] bg-white">
+                <tr>
+                  <td class="py-2 px-3 font-semibold">Phase A 核心 12 組</td>
+                  <td class="py-2 px-3">RNN / GRU / LSTM ($d_x=2, d_h=128$) 掃描 $T \in \{20,50,100,200\}$</td>
+                  <td class="py-2 px-3 font-mono">12 × 1,200</td>
+                  <td class="py-2 px-3 font-mono text-teal-800 font-bold">0.79 分鐘</td>
+                  <td class="py-2 px-3 font-mono">&lt; 1.5 GB</td>
+                </tr>
+                <tr>
+                  <td class="py-2 px-3 font-semibold">Phase A 消融延伸</td>
+                  <td class="py-2 px-3">$T=200$ 遺忘門偏置 ($b_f=0$ vs $1$ vs Chrono) + Copy-Memory</td>
+                  <td class="py-2 px-3 font-mono">1,000–1,200</td>
+                  <td class="py-2 px-3 font-mono">~1.5–2.0 分鐘</td>
+                  <td class="py-2 px-3 font-mono">&lt; 1.5 GB</td>
+                </tr>
+                <tr>
+                  <td class="py-2 px-3 font-semibold">Phase B 核心 3 組</td>
+                  <td class="py-2 px-3">No-Attn / Bahdanau / Luong General ($d_e=128, d_h=256$)</td>
+                  <td class="py-2 px-3 font-mono">3 × 1,200</td>
+                  <td class="py-2 px-3 font-mono text-teal-800 font-bold">2.00 分鐘</td>
+                  <td class="py-2 px-3 font-mono">&lt; 1.8 GB</td>
+                </tr>
+                <tr>
+                  <td class="py-2 px-3 font-semibold">Phase B 縮放消融</td>
+                  <td class="py-2 px-3">Luong Unscaled Dot vs. Scaled Dot ($/\sqrt{256} = /16$)</td>
+                  <td class="py-2 px-3 font-mono">2 × 1,200</td>
+                  <td class="py-2 px-3 font-mono">~0.8 分鐘</td>
+                  <td class="py-2 px-3 font-mono">&lt; 1.8 GB</td>
+                </tr>
+                <tr class="bg-stone-50 font-bold">
+                  <td class="py-2 px-3">全套總計</td>
+                  <td class="py-2 px-3">核心必跑 (2.79 分鐘) + 全部選修消融與繪圖</td>
+                  <td class="py-2 px-3 font-mono">—</td>
+                  <td class="py-2 px-3 font-mono text-indigo-900">~5.1–5.6 分鐘</td>
+                  <td class="py-2 px-3 font-mono">&lt; 2.0 / 16 GB</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="lg:col-span-5 bg-[#faf8f5] rounded-xl border border-[#e7e2d8] p-4 text-xs space-y-2.5">
+            <div class="font-bold text-slate-900 text-sm">Colab T4 工程實作防呆檢查清單</div>
+            <div class="bg-white p-2.5 rounded-lg border border-[#e7e2d8]">
+              <span class="font-bold text-teal-800">1. cuDNN 融合核梯度探測繞道：</span>
+              <span class="text-slate-700">`nn.RNN/LSTM` 底層使用 C++ 融合核，無法對中間步呼叫 `.retain_grad()`；須複製權重至 `nn.RNNCell/LSTMCell` 於 Python 迴圈逐格執行探測。</span>
+            </div>
+            <div class="bg-white p-2.5 rounded-lg border border-[#e7e2d8]">
+              <span class="font-bold text-orange-800">2. 安全 Padding Mask 填值：</span>
+              <span class="text-slate-700">Softmax 前使用 `masked_fill(mask == 0, -1e9)` 而非 `-inf`，避免全遮蔽極端邊界產生 `NaN` 梯度。</span>
+            </div>
+            <div class="bg-white p-2.5 rounded-lg border border-[#e7e2d8]">
+              <span class="font-bold text-indigo-800">3. Bahdanau 迴圈外鍵值預計算：</span>
+              <span class="text-slate-700">務必將 $U_a H$ 提至解碼時間迴圈外一次性投影，避免重複計算造成 3–5× 無謂延遲。</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-[#e7e2d8] p-6 sm:p-8 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-600">Section 06 · Foundational Literature Archive (1990–2024)</span>
+            <h2 class="text-xl font-bold text-slate-900 mt-1">六、關鍵里程碑參考論文總覽（23 篇核心文獻）</h2>
+          </div>
+          <div class="flex flex-wrap gap-2 text-xs">
+            <select id="filter-era" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium">
+              <option value="all">全部時期 (1990–2024)</option>
+              <option value="rnn">1990–2013: RNN 與梯度病理</option>
+              <option value="gated">1997–2018: LSTM / GRU 門控動力學</option>
+              <option value="attn">2014–2017: Seq2Seq 與 Attention 革命</option>
+              <option value="ssm">2020–2024: Linear Attention / SSM / Hybrid</option>
+            </select>
+            <input id="search-paper" type="text" placeholder="搜尋作者、模型或關鍵字..." class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 w-48 sm:w-56" />
+          </div>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-[#e7e2d8]">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-stone-100 text-slate-800 border-b border-[#e7e2d8]">
+              <tr>
+                <th class="py-2.5 px-3 w-16">年份</th>
+                <th class="py-2.5 px-3 w-1/3">作者與論文標題</th>
+                <th class="py-2.5 px-3 w-32">發表場域</th>
+                <th class="py-2.5 px-3">核心貢獻摘要</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-papers" class="divide-y divide-[#e7e2d8] bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-[#e7e2d8] bg-white py-6 text-center text-xs text-slate-500">
+    <div class="max-w-7xl mx-auto px-4">
+      序列建模演進、長程梯度動力學與向 Transformer 的範式橋接 · 深度學習研究員與系統工程師技術深研互動平台
+    </div>
+  </footer>
+
+  <script>
+    const TIMELINE_DATA = [
+      {
+        id: 'elman',
+        year: '1990–1994',
+        title: 'Elman SRN & 梯度病理',
+        complexity: '每層 O(T·d²) | 串行 O(T)',
+        state: '向量狀態 h_t ∈ ℝ^d (乘法覆寫)',
+        summary: 'Elman (1990) 建立時間延遲隱藏狀態循環；Bengio et al. (1994) 與 Pascanu et al. (2013) 證明循環雅可比連乘受限於 (γ·σ_max(W_hh))^(T-k)，揭示穩健資訊鎖存（吸引域收縮）與長程梯度回傳的內在矛盾，並催生 Gradient Norm Clipping 與 TBPTT。'
+      },
+      {
+        id: 'lstm',
+        year: '1997–2014',
+        title: 'LSTM (CEC) & GRU',
+        complexity: '每層 O(T·d²) | 串行 O(T)',
+        state: '雙狀態 (c_t, h_t) / 耦合 h_t',
+        summary: 'Hochreiter & Schmidhuber (1997) 以細胞狀態加法自連接建立常數誤差流（CEC），Gers et al. (2000) 補入 Forget Gate；Cho et al. (2014) 提出凸組合耦合的 GRU，以 75% 參數與算力達成相近記憶效能。'
+      },
+      {
+        id: 'seq2seq',
+        year: '2014–2015',
+        title: 'Seq2Seq & Soft Attention',
+        complexity: 'Encoder-Decoder O(T·S·d)',
+        state: '動態軟對齊語境 c_t = Σ α_{t,s} h_s',
+        summary: 'Sutskever et al. (2014) 驗證端到端 Seq2Seq 並發現反轉詞序增益；Bahdanau (2015) 與 Luong (2015) 以動態軟對齊打破固定向量瓶頸（WMT14 英譯法由 17.82 躍升至 26.75 BLEU），其中 Luong 雙線性點積將中間分數張量縮減 512 倍顯存。'
+      },
+      {
+        id: 'transformer',
+        year: '2017',
+        title: 'Transformer Self-Attention',
+        complexity: '每層 O(T²·d) | 串行 O(1)',
+        state: '無損增長 KV Cache O(T·d)',
+        summary: 'Vaswani et al. (2017) 完全屏棄循環結構，以 1/√d_k 縮放點積維持單位變異數，將任意兩 Token 通訊路徑壓縮為 O(1) 並透過大型 GEMM 飽和 GPU Tensor Core（超越 T4 203.1 FLOP/Byte Roofline 轉折點）。'
+      },
+      {
+        id: 'ssm',
+        year: '2020–2024',
+        title: 'Linear Attention & Mamba-2',
+        complexity: '訓練分塊 GEMM | 推論 O(1)',
+        state: '固定矩陣狀態 S_t ∈ ℝ^(d×N)',
+        summary: 'Katharopoulos et al. (2020) 透過核特徵映射將因果注意力轉寫為線性 RNN；Gu & Dao (2023–2024) 提出輸入相依選擇性 SSM（Mamba）與結構化狀態空間對偶（SSD），在 128K 上下文下較 MHA 縮減 2,048 倍推論狀態顯存。'
+      },
+      {
+        id: 'hybrid',
+        year: '2024+',
+        title: 'Hybrid Transformer-SSM',
+        complexity: '分層混合 O(T²d / r) + O(TdN)',
+        state: '1:7 稀疏 KV Cache + 矩陣狀態',
+        summary: 'Jelassi et al. (ICML 2024) 證明純固定狀態模型存在精確複製容量下界；AI21 Jamba-1.5 以 1:7 交錯 GQA Attention 與 Mamba 層，在 RULER 256K 檢索維持 93.9% 精確率並將 KV Cache 壓縮至 4–9 GB。'
+      }
+    ];
+
+    const LITERATURE_DATA = [
+      { year: 1990, era: 'rnn', authors: 'J. L. Elman', title: 'Finding Structure in Time', venue: 'Cognitive Science', summary: '提出經典 Simple Recurrent Network（Elman RNN），以時間延遲隱藏狀態循環連接建模離散序列中的潛在時間結構。' },
+      { year: 1990, era: 'rnn', authors: 'R. J. Williams & J. Peng', title: 'An Efficient Gradient-Based Algorithm for On-Line Training of Recurrent Network Trajectories', venue: 'Neural Computation', summary: '提出截斷隨時間反向傳播 TBPTT(k₁, k₂)，將反向回溯深度與記憶體解耦於總序列長度。' },
+      { year: 1994, era: 'rnn', authors: 'Y. Bengio, P. Simard & P. Frasconi', title: 'Learning Long-Term Dependencies with Gradient Descent is Difficult', venue: 'IEEE Trans. Neural Networks', summary: '首次從數學與動力系統吸引子視角分析梯度消失病理，揭示穩健資訊鎖存與有效梯度回傳間的根本矛盾。' },
+      { year: 1997, era: 'gated', authors: 'S. Hochreiter & J. Schmidhuber', title: 'Long Short-Term Memory', venue: 'Neural Computation', summary: '提出 LSTM 與常數誤差流（CEC），以細胞狀態加法自連接搭配輸入／輸出門克服乘法梯度衰減，跨越逾千步長程依賴。' },
+      { year: 2000, era: 'gated', authors: 'F. A. Gers, J. Schmidhuber & F. Cummins', title: 'Learning to Forget: Continual Prediction with LSTM', venue: 'Neural Computation', summary: '指出原始 LSTM 在連續序列中會因細胞狀態無界增長而飽和，引入自適應 Forget Gate 並提出正遺忘門偏置初始化原則。' },
+      { year: 2013, era: 'rnn', authors: 'R. Pascanu, T. Mikolov & Y. Bengio', title: 'On the Difficulty of Training Recurrent Neural Networks', venue: 'ICML', summary: '以最大奇異值 σ_max(W_hh) 與激活導數上界 γ 建立梯度消失充分條件與爆炸必要條件，從高曲率懸崖幾何提出 Gradient Norm Clipping。' },
+      { year: 2014, era: 'attn', authors: 'K. Cho et al.', title: 'Learning Phrase Representations using RNN Encoder-Decoder for SMT & On the Properties of NMT', venue: 'EMNLP / SSST', summary: '提出 RNN Encoder-Decoder 架構與 GRU 單元，並首度實證揭露固定維度語境向量在長句翻譯下的 BLEU 急劇衰退瓶頸。' },
+      { year: 2014, era: 'attn', authors: 'I. Sutskever, O. Vinyals & Q. V. Le', title: 'Sequence to Sequence Learning with Neural Networks', venue: 'NeurIPS', summary: '以多層 LSTM 實現端到端 Seq2Seq 翻譯（WMT14 英譯法集成 34.81 BLEU），發現反轉來源句詞序可縮短首部依賴路徑。' },
+      { year: 2014, era: 'gated', authors: 'J. Chung, C. Gulcehre, K. Cho & Y. Bengio', title: 'Empirical Evaluation of Gated Recurrent Neural Networks on Sequence Modeling', venue: 'NeurIPS Workshop', summary: '系統性對比 Vanilla RNN、LSTM 與 GRU，證實兩種門控架構皆顯著優於傳統 tanh RNN，且參數精簡的 GRU 表現與 LSTM 相當。' },
+      { year: 2015, era: 'attn', authors: 'D. Bahdanau, K. Cho & Y. Bengio', title: 'Neural Machine Translation by Jointly Learning to Align and Translate', venue: 'ICLR', summary: '提出 Additive Attention（RNNsearch），以雙向編碼與動態軟對齊打破固定向量瓶頸，使模型在 50 詞以上長句維持穩健翻譯品質。' },
+      { year: 2015, era: 'attn', authors: 'M.-T. Luong, H. Pham & C. D. Manning', title: 'Effective Approaches to Attention-based Neural Machine Translation', venue: 'EMNLP', summary: '系統分類 Global 與 Local（Local-m / Local-p）注意力，提出基於當前步 s_t 的 Multiplicative（Dot/General）評分與 Input-Feeding 機制。' },
+      { year: 2015, era: 'gated', authors: 'R. Jozefowicz, W. Zaremba & I. Sutskever', title: 'An Empirical Exploration of Recurrent Network Architectures', venue: 'ICML', summary: '透過系統架構搜尋對比多種循環變體，證實僅將 LSTM 遺忘門偏置初始化為 1 即可抹平 LSTM 與 GRU 之間的性能差距。' },
+      { year: 2016, era: 'rnn', authors: 'M. Arjovsky, A. Shah & Y. Bengio', title: 'Unitary Evolution Recurrent Neural Networks', venue: 'ICML', summary: '透過複數么正矩陣約束循環權重奇異值恆為 1 以杜絕梯度爆炸，並確立 Adding Problem 與 Copy-Memory Task 的標準基準。' },
+      { year: 2016, era: 'attn', authors: 'J. L. Ba, J. R. Kiros & G. E. Hinton', title: 'Layer Normalization', venue: 'arXiv', summary: '提出跨隱藏層單樣本特徵維度的歸一化方法，克服 BatchNorm 不適用於變長 RNN 的缺陷並穩定深層序列網路隱藏狀態動力學。' },
+      { year: 2017, era: 'gated', authors: 'K. Greff et al.', title: 'LSTM: A Search Space Odyssey', venue: 'IEEE TNNLS', summary: '透過 5,400 次超參數搜尋對 8 種 LSTM 變體執行消融，確認 Forget Gate 與輸出激活最為關鍵，且 CIFG 耦合可降參不損精度。' },
+      { year: 2017, era: 'rnn', authors: 'C. Tallec & Y. Ollivier', title: 'Unbiasing Truncated Backpropagation Through Time', venue: 'arXiv', summary: '嚴格指出固定長度 TBPTT 的梯度偏誤缺陷，並提出基於隨機截斷與逆機率補償的無偏演算法 ARTBP。' },
+      { year: 2017, era: 'attn', authors: 'A. Vaswani et al.', title: 'Attention Is All You Need', venue: 'NeurIPS', summary: '提出完全捨棄循環與卷積的 Transformer，以 Scaled Dot-Product（1/√d_k 變異數歸一化）與 Multi-Head Self-Attention 實現 O(1) 串行步數。' },
+      { year: 2018, era: 'gated', authors: 'C. Tallec & Y. Ollivier', title: 'Can Recurrent Neural Networks Warp Time?', venue: 'ICLR', summary: '從時間形變不變性推導出門控機制的數學必然性，並提出 Chrono Initialization（b_f ~ log U[1, T_max-1], b_i = -b_f）大幅強化超長程記憶。' },
+      { year: 2020, era: 'ssm', authors: 'A. Katharopoulos, A. Vyas, N. Pappas & F. Fleuret', title: 'Transformers are RNNs: Fast Autoregressive Transformers with Linear Attention', venue: 'ICML', summary: '透過核特徵映射與矩陣結合律將因果注意力改寫為 O(1) 狀態的線性 RNN，首次建立 Transformer 與線性循環網路的數學等價橋樑。' },
+      { year: 2023, era: 'ssm', authors: 'A. Gu & T. Dao', title: 'Mamba: Linear-Time Sequence Modeling with Selective State Spaces', venue: 'arXiv', summary: '導入輸入相依的選擇性離散化參數 (Δ_t, B_t, C_t) 與 SRAM 融合硬體感知平行掃描，首度讓線性時間 SSM 在語言建模規模化競爭 Transformer。' },
+      { year: 2024, era: 'ssm', authors: 'T. Dao & A. Gu', title: 'Transformers are SSMs: Generalized Models and Efficient Algorithms Through Structured State Space Duality', venue: 'ICML', summary: '藉由半可分矩陣建立 SSM 與遮罩線性注意力的對偶理論（SSD），催生以分塊 Tensor Core GEMM 加速 2–8 倍的 Mamba-2 架構。' },
+      { year: 2024, era: 'ssm', authors: 'S. Jelassi, D. Brandfonbrener, S. M. Kakade & E. Malach', title: 'Repeat After Me: Transformers are Better than State Space Models at Copying', venue: 'ICML', summary: '從資訊論證明固定狀態 GSSM 在隨機字串複製上的狀態容量下界，並以實證揭示純 SSM 在上下文檢索與複製上相較 Transformer 的本質落差。' },
+      { year: 2024, era: 'ssm', authors: 'O. Lieber et al.', title: 'Jamba: A Hybrid Transformer-Mamba Language Model (含 Jamba-1.5 技術報告)', venue: 'arXiv', summary: '提出 1:7 比例交錯 Attention 與 Mamba 層（結合 MoE）的生產級混合架構，在維持 256K 精確檢索能力的同時將 KV Cache 壓縮 8–32 倍。' }
+    ];
+
+    let bpttChart = null;
+    let lstmInitChart = null;
+    let kvCacheChart = null;
+    let labAChart = null;
+    let labBChart = null;
+
+    function initTimeline() {
+      const container = document.getElementById('timeline-buttons');
+      const detail = document.getElementById('timeline-detail');
+      TIMELINE_DATA.forEach((item, idx) => {
+        const btn = document.createElement('button');
+        btn.className = `text-left p-2.5 rounded-xl border transition ${idx === 0 ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-800 border-[#e7e2d8] hover:bg-stone-100'}`;
+        btn.innerHTML = `<div class="text-[11px] font-mono opacity-80">${item.year}</div><div class="text-xs font-bold mt-0.5 truncate">${item.title}</div>`;
+        btn.addEventListener('click', () => {
+          Array.from(container.children).forEach(c => {
+            c.className = 'text-left p-2.5 rounded-xl border transition bg-white text-slate-800 border-[#e7e2d8] hover:bg-stone-100';
+          });
+          btn.className = 'text-left p-2.5 rounded-xl border transition bg-slate-900 text-white border-slate-900';
+          renderTimelineDetail(item);
+        });
+        container.appendChild(btn);
+      });
+      renderTimelineDetail(TIMELINE_DATA[0]);
+    }
+
+    function renderTimelineDetail(item) {
+      const detail = document.getElementById('timeline-detail');
+      detail.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="font-bold text-slate-900 text-base">${item.year} · ${item.title}</div>
+          <div class="flex flex-wrap gap-2 text-xs font-mono">
+            <span class="bg-white border border-[#e7e2d8] px-2.5 py-0.5 rounded text-teal-800">${item.complexity}</span>
+            <span class="bg-white border border-[#e7e2d8] px-2.5 py-0.5 rounded text-indigo-800">${item.state}</span>
+          </div>
+        </div>
+        <p class="text-slate-700 leading-relaxed">${item.summary}</p>
+      `;
+    }
+
+    function updateBpttSimulator() {
+      const sigma = parseFloat(document.getElementById('slider-sigma').value);
+      const gamma = parseFloat(document.getElementById('select-act').value);
+      const T = parseInt(document.getElementById('slider-seqT').value, 10);
+      const k2 = Math.min(parseInt(document.getElementById('slider-tbptt').value, 10), T);
+      const tau = 1.0;
+
+      document.getElementById('val-sigma').textContent = sigma.toFixed(2);
+      document.getElementById('val-gamma').textContent = `γ = ${gamma.toFixed(2)}`;
+      document.getElementById('val-seqT').textContent = `${T} 步`;
+      document.getElementById('val-tbptt').textContent = `k₂=${k2}, τ=${tau.toFixed(1)}`;
+
+      const eta = gamma * sigma;
+      document.getElementById('stat-eta').textContent = eta.toFixed(3);
+      const badge = document.getElementById('bptt-regime-badge');
+      if (eta < 0.98) {
+        badge.textContent = 'Vanishing Regime (指數消失)';
+        badge.className = 'text-xs font-semibold px-2.5 py-0.5 rounded bg-orange-100 text-orange-800';
+      } else if (eta > 1.02) {
+        badge.textContent = 'Exploding Regime (指數發散)';
+        badge.className = 'text-xs font-semibold px-2.5 py-0.5 rounded bg-red-100 text-red-800';
+      } else {
+        badge.textContent = 'Critical Boundary (邊緣穩定)';
+        badge.className = 'text-xs font-semibold px-2.5 py-0.5 rounded bg-teal-100 text-teal-800';
+      }
+
+      const steps = [];
+      const unclippedLog = [];
+      const clippedLog = [];
+      const tbpttLog = [];
+
+      for (let dt = 0; dt <= T; dt += Math.max(1, Math.floor(T / 40))) {
+        steps.push(dt);
+        const logVal = dt * Math.log10(Math.max(eta, 1e-12));
+        const clampedLog = Math.max(-20, Math.min(20, logVal));
+        unclippedLog.push(clampedLog);
+        clippedLog.push(Math.min(0, clampedLog));
+        tbpttLog.push(dt <= k2 ? Math.min(0, clampedLog) : null);
+      }
+
+      const rawFirst = Math.pow(eta, T);
+      document.getElementById('stat-t1-grad').textContent = rawFirst < 1e-30 ? '< 1e-30' : (rawFirst > 1e30 ? '> 1e30' : rawFirst.toExponential(2));
+      document.getElementById('stat-tbptt-save').textContent = `${(((T - k2) / T) * 100).toFixed(1)}%`;
+
+      if (bpttChart) {
+        bpttChart.data.labels = steps;
+        bpttChart.data.datasets[0].data = unclippedLog;
+        bpttChart.data.datasets[1].data = clippedLog;
+        bpttChart.data.datasets[2].data = tbpttLog;
+        bpttChart.update();
+      }
+    }
+
+    function initBpttChart() {
+      const ctx = document.getElementById('chart-bptt').getContext('2d');
+      bpttChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: [],
+          datasets: [
+            {
+              label: '無截斷雅可比連乘 log₁₀‖∂h_T/∂h_{T-Δt}‖₂',
+              data: [],
+              borderColor: '#c2410c',
+              backgroundColor: 'rgba(194, 65, 12, 0.1)',
+              borderWidth: 2.5,
+              pointRadius: 2,
+              tension: 0.15
+            },
+            {
+              label: 'Norm Clipping (τ=1.0) 後梯度尺度',
+              data: [],
+              borderColor: '#0f766e',
+              borderDash: [5, 4],
+              borderWidth: 2,
+              pointRadius: 0,
+              tension: 0.15
+            },
+            {
+              label: 'TBPTT(k₂) 有效回傳窗口',
+              data: [],
+              borderColor: '#3730a3',
+              borderWidth: 3,
+              pointRadius: 3,
+              tension: 0.15
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+            tooltip: { mode: 'index', intersect: false }
+          },
+          scales: {
+            x: { title: { display: true, text: '回傳時間跨度 Δt = T - k', font: { size: 11 } } },
+            y: {
+              min: -20,
+              max: 15,
+              title: { display: true, text: 'log₁₀ 梯度範數上界', font: { size: 11 } }
+            }
+          }
+        }
+      });
+      updateBpttSimulator();
+    }
+
+    function updateLstmInitChart() {
+      const T = parseInt(document.getElementById('select-lstm-tmax').value, 10);
+      const labels = [];
+      const rnnData = [];
+      const bf0Data = [];
+      const bf1Data = [];
+      const chronoData = [];
+
+      const fChrono = 1 - 1 / T;
+      for (let dt = 0; dt <= T; dt += Math.max(1, Math.floor(T / 40))) {
+        labels.push(dt);
+        rnnData.push(Math.max(-20, dt * Math.log10(0.88)));
+        bf0Data.push(Math.max(-20, dt * Math.log10(0.5)));
+        bf1Data.push(Math.max(-20, dt * Math.log10(0.7311)));
+        chronoData.push(Math.max(-20, dt * Math.log10(fChrono)));
+      }
+
+      if (lstmInitChart) {
+        lstmInitChart.data.labels = labels;
+        lstmInitChart.data.datasets[0].data = rnnData;
+        lstmInitChart.data.datasets[1].data = bf0Data;
+        lstmInitChart.data.datasets[2].data = bf1Data;
+        lstmInitChart.data.datasets[3].data = chronoData;
+        lstmInitChart.update();
+      }
+    }
+
+    function initLstmInitChart() {
+      const ctx = document.getElementById('chart-lstm-init').getContext('2d');
+      lstmInitChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: [],
+          datasets: [
+            { label: 'Vanilla RNN (σ_max=0.88)', data: [], borderColor: '#dc2626', borderWidth: 2, pointRadius: 0 },
+            { label: 'LSTM (b_f = 0, f_t ≈ 0.50)', data: [], borderColor: '#d97706', borderDash: [4, 4], borderWidth: 2, pointRadius: 0 },
+            { label: 'LSTM (b_f = 1.0, f_t ≈ 0.731)', data: [], borderColor: '#2563eb', borderWidth: 2, pointRadius: 0 },
+            { label: 'LSTM Chrono Init (f_t ≈ 1 - 1/T)', data: [], borderColor: '#0f766e', borderWidth: 2.8, pointRadius: 2 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+            tooltip: { mode: 'index', intersect: false }
+          },
+          scales: {
+            x: { title: { display: true, text: '回傳步數 Δt = T - k', font: { size: 11 } } },
+            y: { min: -20, max: 1, title: { display: true, text: 'log₁₀ 直接通路梯度保留度', font: { size: 11 } } }
+          }
+        }
+      });
+      updateLstmInitChart();
+    }
+
+    function updateParamTable() {
+      const dx = Math.max(1, parseInt(document.getElementById('inp-dx').value, 10) || 2);
+      const dh = Math.max(1, parseInt(document.getElementById('inp-dh').value, 10) || 128);
+      const B = Math.max(1, parseInt(document.getElementById('inp-batch').value, 10) || 128);
+
+      const rows = [
+        { name: 'Vanilla RNN', gates: 1, color: 'text-slate-800' },
+        { name: 'GRU (2 門)', gates: 3, color: 'text-teal-800 font-bold' },
+        { name: 'Standard LSTM (3 門)', gates: 4, color: 'text-indigo-900 font-bold' }
+      ];
+
+      const tbody = document.getElementById('tbody-params');
+      tbody.innerHTML = rows.map(r => {
+        const theoParams = r.gates * dh * (dx + dh + 1);
+        const ptParams = r.gates * dh * (dx + dh + 2);
+        const flops = 2 * r.gates * B * dh * (dx + dh);
+        const ratio = ((r.gates / 4) * 100).toFixed(0) + '%';
+        return `
+          <tr>
+            <td class="py-2 px-3 font-sans ${r.color}">${r.name}</td>
+            <td class="py-2 px-3">${theoParams.toLocaleString()}</td>
+            <td class="py-2 px-3">${ptParams.toLocaleString()}</td>
+            <td class="py-2 px-3">${(flops / 1e6).toFixed(2)} M</td>
+            <td class="py-2 px-3">${ratio}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderAttentionHeatmap() {
+      const mode = document.getElementById('select-attn-mode').value;
+      const L = parseInt(document.getElementById('select-attn-len').value, 10);
+      const canvas = document.getElementById('canvas-attn-heatmap');
+      const ctx = canvas.getContext('2d');
+      const size = canvas.width;
+      const cell = size / L;
+
+      ctx.clearRect(0, 0, size, size);
+      let totalEntropy = 0;
+
+      for (let t = 0; t < L; t++) {
+        const targetS = L - 1 - t;
+        const weights = [];
+        let sumW = 0;
+
+        for (let s = 0; s < L; s++) {
+          let score = 0;
+          const dist = Math.abs(s - targetS);
+          if (mode === 'luong') {
+            score = -Math.pow(dist, 2) / (L > 30 ? 1.3 : 0.7);
+          } else if (mode === 'bahdanau') {
+            score = -Math.pow(dist, 2) / (L > 30 ? 2.1 : 1.0);
+          } else if (mode === 'unscaled') {
+            const noisyPeak = (targetS + ((t * 7) % 5) - 2 + L) % L;
+            score = s === noisyPeak ? 6.5 : -4.0;
+          } else {
+            score = -Math.pow(s - (L - 1), 2) / 14.0;
+          }
+          const w = Math.exp(score);
+          weights.push(w);
+          sumW += w;
+        }
+
+        for (let s = 0; s < L; s++) {
+          const alpha = weights[s] / sumW;
+          totalEntropy += -alpha * Math.log(alpha + 1e-12);
+          const r = Math.round(250 - alpha * 235);
+          const g = Math.round(248 - alpha * 130);
+          const b = Math.round(245 - alpha * 135);
+          ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+          ctx.fillRect(s * cell, t * cell, Math.ceil(cell), Math.ceil(cell));
+        }
+      }
+
+      const avgEntropy = totalEntropy / L;
+      document.getElementById('attn-entropy-badge').textContent = `平均熵 H = ${avgEntropy.toFixed(2)} nats`;
+
+      const captions = {
+        luong: L === 20
+          ? 'Luong General + Input-Feeding 在 L=20 形成極銳利的反對角線對齊，Input-Feeding 使解碼器精確追蹤已覆蓋來源位置。'
+          : '在 L=45 OOD 外推下，Luong General 憑藉 Input-Feeding 歷史覆蓋記憶，仍維持連貫的反對角線單調推進。',
+        bahdanau: L === 20
+          ? 'Bahdanau Additive 在 L=20 展現清晰反對角線對齊，但並行化需建立四維分數張量 [B, T, S, d_a]。'
+          : '在 L=45 OOD 外推下，Bahdanau 維持有效對齊，僅在序列中段出現輕微擴散。',
+        unscaled: '未縮放點積（d_k=256, 標準差 16）將 Softmax 推入近似 one-hot 極端飽和區，訓練初期梯度消失導致對齊錯位跳躍。',
+        noattn: '無注意力機制僅依賴末步隱狀態，無法建立位置級別對應，熱力圖退化為靜態末端偏置，長句 Exact-Match 歸零。'
+      };
+      document.getElementById('attn-caption').textContent = captions[mode];
+    }
+
+    function updateKvCacheChart() {
+      const kLen = parseInt(document.getElementById('select-ctx-len').value, 10);
+      const mhaGB = (kLen / 4) * 2.0;
+      const gqaGB = (kLen / 4) * 0.5;
+      const mamba2GB = 0.128;
+      const linearGB = 0.032;
+
+      const labels = ['Transformer MHA (32頭)', 'Transformer GQA-8 (8頭)', 'Mamba-2 SSD (N=128)', 'Linear Attn / Mamba-1'];
+      const values = [mhaGB, gqaGB, mamba2GB, linearGB];
+
+      if (kvCacheChart) {
+        kvCacheChart.data.labels = labels;
+        kvCacheChart.data.datasets[0].label = `T = ${kLen}K 單請求狀態顯存 (GB, 對數尺度)`;
+        kvCacheChart.data.datasets[0].data = values;
+        kvCacheChart.update();
+      }
+
+      const cards = document.getElementById('kv-summary-cards');
+      cards.innerHTML = `
+        <div class="bg-white p-2.5 rounded-lg border border-[#e7e2d8]">
+          <div class="text-slate-500">MHA KV Cache</div>
+          <div class="font-mono font-bold text-sm text-orange-700 mt-0.5">${mhaGB.toFixed(2)} GB</div>
+        </div>
+        <div class="bg-white p-2.5 rounded-lg border border-[#e7e2d8]">
+          <div class="text-slate-500">GQA-8 KV Cache</div>
+          <div class="font-mono font-bold text-sm text-indigo-800 mt-0.5">${gqaGB.toFixed(2)} GB</div>
+        </div>
+        <div class="bg-white p-2.5 rounded-lg border border-[#e7e2d8]">
+          <div class="text-slate-500">Mamba-2 常數狀態</div>
+          <div class="font-mono font-bold text-sm text-teal-800 mt-0.5">128.0 MB</div>
+        </div>
+        <div class="bg-white p-2.5 rounded-lg border border-[#e7e2d8]">
+          <div class="text-slate-500">Linear Attn 壓縮比</div>
+          <div class="font-mono font-bold text-sm text-slate-900 mt-0.5">${Math.round((mhaGB * 1024) / 32)}× 縮減</div>
+        </div>
+      `;
+    }
+
+    function initKvCacheChart() {
+      const ctx = document.getElementById('chart-kv-cache').getContext('2d');
+      kvCacheChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: [],
+          datasets: [{
+            label: '單請求狀態顯存 (GB)',
+            data: [],
+            backgroundColor: ['#c2410c', '#3730a3', '#0f766e', '#334155'],
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (context) => {
+                  const val = context.parsed.y;
+                  return val < 1 ? `${(val * 1024).toFixed(1)} MB` : `${val.toFixed(2)} GB`;
+                }
+              }
+            }
+          },
+          scales: {
+            y: {
+              type: 'logarithmic',
+              min: 0.01,
+              max: 200,
+              title: { display: true, text: '顯存佔用 (GB, Log Scale)', font: { size: 11 } }
+            }
+          }
+        }
+      });
+      updateKvCacheChart();
+    }
+
+    function initLabCharts() {
+      const ctxA = document.getElementById('chart-lab-a').getContext('2d');
+      labAChart = new Chart(ctxA, {
+        type: 'line',
+        data: {
+          labels: ['T = 20', 'T = 50', 'T = 100', 'T = 200'],
+          datasets: [
+            { label: '無記憶基線 (MSE = 0.1667)', data: [0.1667, 0.1667, 0.1667, 0.1667], borderColor: '#64748b', borderDash: [6, 4], borderWidth: 2, pointRadius: 0 },
+            { label: 'Vanilla RNN (tanh)', data: [0.004, 0.072, 0.166, 0.167], borderColor: '#c2410c', borderWidth: 2.5, pointRadius: 4 },
+            { label: 'GRU (d_h=128)', data: [0.001, 0.003, 0.009, 0.024], borderColor: '#2563eb', borderWidth: 2.5, pointRadius: 4 },
+            { label: 'LSTM (Chrono / b_f=1)', data: [0.001, 0.002, 0.005, 0.011], borderColor: '#0f766e', borderWidth: 2.5, pointRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } } },
+          scales: {
+            y: { min: 0, max: 0.20, title: { display: true, text: '預期 Test MSE (越低越好)', font: { size: 11 } } }
+          }
+        }
+      });
+
+      const ctxB = document.getElementById('chart-lab-b').getContext('2d');
+      labBChart = new Chart(ctxB, {
+        type: 'line',
+        data: {
+          labels: ['L=10', 'L=20', 'L=30 (上限)', 'L=40 (OOD)', 'L=50 (OOD)', 'L=60 (OOD)'],
+          datasets: [
+            { label: 'No-Attention GRU (固定向量)', data: [98.5, 74.0, 22.5, 1.2, 0.0, 0.0], borderColor: '#c2410c', borderWidth: 2.5, pointRadius: 4 },
+            { label: 'Bahdanau Additive Attention', data: [100.0, 99.8, 99.2, 82.0, 51.5, 24.0], borderColor: '#3730a3', borderWidth: 2.5, pointRadius: 4 },
+            { label: 'Luong General + Input-Feeding', data: [100.0, 99.9, 99.5, 88.5, 63.0, 34.5], borderColor: '#0f766e', borderWidth: 2.5, pointRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } } },
+          scales: {
+            y: { min: 0, max: 105, title: { display: true, text: 'Sequence Exact-Match (%)', font: { size: 11 } } }
+          }
+        }
+      });
+    }
+
+    function renderLiteratureTable() {
+      const era = document.getElementById('filter-era').value;
+      const query = document.getElementById('search-paper').value.trim().toLowerCase();
+      const tbody = document.getElementById('tbody-papers');
+
+      const filtered = LITERATURE_DATA.filter(p => {
+        const matchEra = era === 'all' || p.era === era;
+        const matchQuery = !query ||
+          p.authors.toLowerCase().includes(query) ||
+          p.title.toLowerCase().includes(query) ||
+          p.summary.toLowerCase().includes(query) ||
+          String(p.year).includes(query);
+        return matchEra && matchQuery;
+      });
+
+      tbody.innerHTML = filtered.map(p => `
+        <tr class="hover:bg-stone-50 transition">
+          <td class="py-2.5 px-3 font-mono font-bold text-slate-800">${p.year}</td>
+          <td class="py-2.5 px-3">
+            <div class="font-bold text-slate-900">${p.authors}</div>
+            <div class="italic text-slate-600 mt-0.5">${p.title}</div>
+          </td>
+          <td class="py-2.5 px-3 font-mono text-[11px] text-teal-800">${p.venue}</td>
+          <td class="py-2.5 px-3 text-slate-700 leading-relaxed">${p.summary}</td>
+        </tr>
+      `).join('');
+    }
+
+    function initNavigation() {
+      const buttons = document.querySelectorAll('.nav-pill');
+      buttons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          buttons.forEach(b => {
+            b.classList.remove('active');
+            b.classList.add('bg-white', 'text-slate-700', 'border-[#e7e2d8]');
+          });
+          btn.classList.add('active');
+          btn.classList.remove('bg-white', 'text-slate-700', 'border-[#e7e2d8]');
+          const target = document.getElementById(btn.dataset.target);
+          if (target) {
+            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        });
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initNavigation();
+      initTimeline();
+      initBpttChart();
+      initLstmInitChart();
+      updateParamTable();
+      renderAttentionHeatmap();
+      initKvCacheChart();
+      initLabCharts();
+      renderLiteratureTable();
+
+      document.getElementById('slider-sigma').addEventListener('input', updateBpttSimulator);
+      document.getElementById('select-act').addEventListener('change', updateBpttSimulator);
+      document.getElementById('slider-seqT').addEventListener('input', updateBpttSimulator);
+      document.getElementById('slider-tbptt').addEventListener('input', updateBpttSimulator);
+
+      document.getElementById('select-lstm-tmax').addEventListener('change', updateLstmInitChart);
+
+      ['inp-dx', 'inp-dh', 'inp-batch'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updateParamTable);
+      });
+
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.preset-btn').forEach(b => {
+            b.className = 'preset-btn px-2 py-1 rounded bg-white border border-slate-300 text-slate-700 font-medium';
+          });
+          btn.className = 'preset-btn px-2 py-1 rounded bg-slate-800 text-white font-medium';
+          if (btn.dataset.preset === 'labA') {
+            document.getElementById('inp-dx').value = 2;
+            document.getElementById('inp-dh').value = 128;
+            document.getElementById('inp-batch').value = 128;
+          } else {
+            document.getElementById('inp-dx').value = 128;
+            document.getElementById('inp-dh').value = 256;
+            document.getElementById('inp-batch').value = 128;
+          }
+          updateParamTable();
+        });
+      });
+
+      document.getElementById('select-attn-mode').addEventListener('change', renderAttentionHeatmap);
+      document.getElementById('select-attn-len').addEventListener('change', renderAttentionHeatmap);
+      document.getElementById('select-ctx-len').addEventListener('change', updateKvCacheChart);
+      document.getElementById('filter-era').addEventListener('change', renderLiteratureTable);
+      document.getElementById('search-paper').addEventListener('input', renderLiteratureTable);
+
+      if (window.renderMathInElement) {
+        renderMathInElement(document.body, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$', right: '$', display: false }
+          ],
+          throwOnError: false
+        });
+      }
+    });
+  </script>
+</body>
+</html>
