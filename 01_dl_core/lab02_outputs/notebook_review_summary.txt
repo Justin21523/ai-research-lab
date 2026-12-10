@@ -1,0 +1,26 @@
+======================================================================
+[Lab 02 量化複盤摘要] T1-2 CNN / PreAct-ResNet / ViT / ConvNeXt (CIFAR-10)
+GPU: Tesla T4 (14.56 GB) | PyTorch: 2.14.1+cu130 | Git: 17f0a09bb8
+======================================================================
+
+1. Track A — 100% 全量收斂與 FLOPs/延遲對照 (50k, 22 Epochs):
+  - Plain-CNN-18  : Params=2.75M, FLOPs= 275.4M, BestAcc=90.52%, ValLoss=0.3047, Sec/Ep=7.31s, rho=5.47e+00
+  - PreAct-ResNet : Params=2.80M, FLOPs= 278.6M, BestAcc=90.90%, ValLoss=0.2924, Sec/Ep=8.02s, rho=2.94e+00
+  - Tiny-ViT      : Params=2.69M, FLOPs= 365.7M, BestAcc=72.88%, ValLoss=0.7684, Sec/Ep=11.62s, rho=2.75e+00
+  - Tiny-ConvNeXt : Params=2.73M, FLOPs= 273.9M, BestAcc=84.01%, ValLoss=0.4910, Sec/Ep=33.20s, rho=4.04e+06
+
+2. Track D — 10% 小樣本歸納偏置壓力測試 (5k, 40 Epochs):
+  - Plain-CNN-18  : 100%=90.52% -> 10%=72.44% (Delta=-18.08%, GenGap=+0.6275)
+  - PreAct-ResNet : 100%=90.90% -> 10%=75.43% (Delta=-15.47%, GenGap=+0.6875)
+  - Tiny-ViT      : 100%=72.88% -> 10%=52.62% (Delta=-20.26%, GenGap=+0.2122)
+  - Tiny-ConvNeXt : 100%=84.01% -> 10%=63.49% (Delta=-20.52%, GenGap=+0.4696)
+  - Tiny-ViT StrongAug: 10% BestAcc=49.57% (vs MildAug -3.05%, TrLoss=1.9000, ValLoss=1.4673)
+
+3. Track C — Tiny-ViT Mean Attention Distance (MAD, Pixels):
+  - 100% Data Layer Means (L1->L6): [14.02, 14.58, 16.0, 16.14, 15.72, 16.06]
+  -  10% Data Layer Means (L1->L6): [15.89, 16.38, 16.38, 16.32, 16.55, 16.35]
+  - 100% L1 Head Spread (min/max) : 12.82px / 14.71px
+  -  10% L1 Head Spread (min/max) : 15.45px / 16.34px
+
+四件套已完整寫入：/content/drive/MyDrive/ai-research-lab/01_dl_core/lab02_outputs
+======================================================================

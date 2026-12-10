@@ -1,0 +1,54 @@
+{
+  "lab_id": "T1-2_Lab02_CNN_ResNet_ViT_Transition",
+  "timestamp_utc": "2026-12-10T13:22:44.497966+00:00",
+  "git_commit_hash": "17f0a09bb84f51d5686301a3cfd97d6519bfb32c",
+  "seed": 42,
+  "mode": "T4_LITE (~2.7M Equal-Parameter Alignment)",
+  "dataset": "CIFAR-10 (50k Full / 5k Stratified 10% / 10k Val, GPU-preloaded)",
+  "environment": {
+    "python": "3.13.18",
+    "pytorch": "2.14.1+cu130",
+    "cuda_available": true,
+    "gpu_name": "Tesla T4",
+    "gpu_mem_gb": 14.56,
+    "amp_fp16": true,
+    "in_colab": true
+  },
+  "arch_profiles": {
+    "Plain-CNN-18": {
+      "model": "Plain-CNN-18",
+      "params_M": 2.754,
+      "macs_M": 137.73,
+      "flops_M": 275.45
+    },
+    "PreAct-ResNet": {
+      "model": "PreAct-ResNet",
+      "params_M": 2.797,
+      "macs_M": 139.3,
+      "flops_M": 278.6
+    },
+    "Tiny-ViT": {
+      "model": "Tiny-ViT",
+      "params_M": 2.694,
+      "macs_M": 182.85,
+      "flops_M": 365.7
+    },
+    "Tiny-ConvNeXt": {
+      "model": "Tiny-ConvNeXt",
+      "params_M": 2.735,
+      "macs_M": 136.93,
+      "flops_M": 273.86
+    }
+  },
+  "artifacts": [
+    "run_metadata.json",
+    "metrics_summary.json",
+    "metrics_summary.csv",
+    "fig1_convergence_curves.png",
+    "fig2_feature_maps_hierarchy.png",
+    "fig3_gradcam_vs_vit_xai.png",
+    "fig4_vit_attention_distance.png",
+    "fig5_small_sample_stress_test.png",
+    "notebook_review_summary.txt"
+  ]
+}
